@@ -25,9 +25,21 @@ interface Labels {
   srt: string;
   errorPrefix: string;
   sttHint: string;
+  viewMinutes: string;
+  viewPhrases: string;
+  translate: string;
+  apply: string;
+  translating: string;
+  original: string;
+  translateError: string;
 }
 
-const LABELS: Record<string, Labels> = {
+type ExtraLabels = Pick<
+  Labels,
+  'viewMinutes' | 'viewPhrases' | 'translate' | 'apply' | 'translating' | 'original' | 'translateError'
+>;
+
+const LABELS: Record<string, Omit<Labels, keyof ExtraLabels>> = {
   ru: {
     button: 'Стенограмма',
     title: 'Стенограмма видео',
@@ -102,10 +114,52 @@ const LABELS: Record<string, Labels> = {
   },
 };
 
+const EXTRA_LABELS: Record<string, ExtraLabels> = {
+  ru: {
+    viewMinutes: 'По минутам',
+    viewPhrases: 'По фразам',
+    translate: 'Перевод',
+    apply: 'Применить',
+    translating: 'Перевожу…',
+    original: 'Оригинал',
+    translateError: 'Не удалось перевести',
+  },
+  en: {
+    viewMinutes: 'By minutes',
+    viewPhrases: 'By phrases',
+    translate: 'Translate',
+    apply: 'Apply',
+    translating: 'Translating…',
+    original: 'Original',
+    translateError: 'Translation failed',
+  },
+};
+
 function pickLabels(): Labels {
   const lang = (document.documentElement.lang || navigator.language || 'ru').slice(0, 2).toLowerCase();
-  return LABELS[lang] ?? LABELS.en;
+  const base = LABELS[lang] ?? LABELS.en;
+  const extra = EXTRA_LABELS[lang] ?? EXTRA_LABELS.en;
+  return { ...base, ...extra };
 }
+
+const TRANSLATE_LANG_OPTIONS: Array<{ code: string; label: string }> = [
+  { code: '', label: '' },
+  { code: 'ru', label: 'Русский' },
+  { code: 'en', label: 'English' },
+  { code: 'uk', label: 'Українська' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'fr', label: 'Français' },
+  { code: 'es', label: 'Español' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'pt', label: 'Português' },
+  { code: 'pl', label: 'Polski' },
+  { code: 'tr', label: 'Türkçe' },
+  { code: 'zh-CN', label: '中文' },
+  { code: 'ja', label: '日本語' },
+  { code: 'ko', label: '한국어' },
+  { code: 'ar', label: 'العربية' },
+  { code: 'hi', label: 'हिन्दी' },
+];
 
 interface InPageUi {
   host: HTMLDivElement;
@@ -119,11 +173,18 @@ interface InPageUi {
   txtBtn: HTMLButtonElement;
   srtBtn: HTMLButtonElement;
   closeBtn: HTMLButtonElement;
+  minutesBtn: HTMLButtonElement;
+  phrasesBtn: HTMLButtonElement;
+  langSelect: HTMLSelectElement;
+  applyBtn: HTMLButtonElement;
 }
 
 let ui: InPageUi | null = null;
 let currentResult: TranscriptResult | null = null;
 let currentVideoKey = '';
+let viewMode: 'minutes' | 'phrases' = 'minutes';
+let translating = false;
+let progressTimer: ReturnType<typeof setInterval> | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 function createUi(labels: Labels): InPageUi {
@@ -165,6 +226,13 @@ function createUi(labels: Labels): InPageUi {
     }
     .fp-act:hover:not(:disabled) { background: #252d40; }
     .fp-act:disabled { opacity: .45; cursor: default; }
+    .fp-act.active { background: #2d4a7a; border-color: #4f7cc0; color: #fff; }
+    .fp-tr { align-items: center; }
+    .fp-lang {
+      background: #1b2130; color: #dfe7f5; border: 1px solid rgba(255,255,255,.16);
+      border-radius: 7px; font-size: 12px; padding: 5px 6px; max-width: 150px;
+    }
+    .fp-lang:disabled { opacity: .45; }
     .fp-status { padding: 8px 12px; font-size: 12px; color: #c9d3e6; }
     .fp-status:empty { display: none; }
     .fp-body {
@@ -199,6 +267,14 @@ function createUi(labels: Labels): InPageUi {
     </div>
     <div class="fp-meta"></div>
     <div class="fp-bar">
+      <button type="button" class="fp-act fp-mode-min"></button>
+      <button type="button" class="fp-act fp-mode-phr"></button>
+    </div>
+    <div class="fp-bar fp-tr">
+      <select class="fp-lang" aria-label=""></select>
+      <button type="button" class="fp-act fp-apply"></button>
+    </div>
+    <div class="fp-bar">
       <button type="button" class="fp-act fp-copy"></button>
       <button type="button" class="fp-act fp-txt"></button>
       <button type="button" class="fp-act fp-srt"></button>
@@ -210,6 +286,20 @@ function createUi(labels: Labels): InPageUi {
   const closeBtn = panel.querySelector('.fp-x') as HTMLButtonElement;
   closeBtn.textContent = '×';
   closeBtn.setAttribute('aria-label', labels.close);
+  const minutesBtn = panel.querySelector('.fp-mode-min') as HTMLButtonElement;
+  minutesBtn.textContent = labels.viewMinutes;
+  const phrasesBtn = panel.querySelector('.fp-mode-phr') as HTMLButtonElement;
+  phrasesBtn.textContent = labels.viewPhrases;
+  const langSelect = panel.querySelector('.fp-lang') as HTMLSelectElement;
+  langSelect.setAttribute('aria-label', labels.translate);
+  for (const opt of TRANSLATE_LANG_OPTIONS) {
+    const o = document.createElement('option');
+    o.value = opt.code;
+    o.textContent = opt.code === '' ? labels.original : opt.label;
+    langSelect.appendChild(o);
+  }
+  const applyBtn = panel.querySelector('.fp-apply') as HTMLButtonElement;
+  applyBtn.textContent = labels.apply;
   const copyBtn = panel.querySelector('.fp-copy') as HTMLButtonElement;
   copyBtn.textContent = labels.copy;
   const txtBtn = panel.querySelector('.fp-txt') as HTMLButtonElement;
@@ -238,6 +328,10 @@ function createUi(labels: Labels): InPageUi {
     txtBtn,
     srtBtn,
     closeBtn,
+    minutesBtn,
+    phrasesBtn,
+    langSelect,
+    applyBtn,
   };
   return el;
 }
@@ -254,9 +348,20 @@ function showToast(text: string): void {
 
 function setActionsEnabled(enabled: boolean): void {
   if (!ui) return;
+  const controlsEnabled = enabled && !translating;
   ui.copyBtn.disabled = !enabled;
   ui.txtBtn.disabled = !enabled;
   ui.srtBtn.disabled = !enabled;
+  ui.minutesBtn.disabled = !controlsEnabled;
+  ui.phrasesBtn.disabled = !controlsEnabled;
+  ui.langSelect.disabled = !controlsEnabled;
+  ui.applyBtn.disabled = !controlsEnabled;
+}
+
+function updateModeButtons(): void {
+  if (!ui) return;
+  ui.minutesBtn.classList.toggle('active', viewMode === 'minutes');
+  ui.phrasesBtn.classList.toggle('active', viewMode === 'phrases');
 }
 
 function getPlayerEl(): HTMLElement | null {
@@ -308,6 +413,11 @@ function positionButton(): void {
 function resetPanelForVideo(key: string): void {
   currentVideoKey = key;
   currentResult = null;
+  translating = false;
+  if (progressTimer) {
+    clearInterval(progressTimer);
+    progressTimer = null;
+  }
   if (!ui) return;
   ui.panel.hidden = true;
   ui.meta.textContent = '';
@@ -349,15 +459,84 @@ async function requestTranscript(
   });
 }
 
+function sendTranslateMessage(
+  result: TranscriptResult,
+  targetLang: string,
+): Promise<{ ok: boolean; result?: TranscriptResult; error?: string }> {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage(
+        { type: 'TRANSLATE', result, targetLang },
+        (response: { ok?: boolean; result?: TranscriptResult; error?: string } | undefined) => {
+          const err = chrome.runtime.lastError?.message;
+          if (err) {
+            resolve({ ok: false, error: err });
+            return;
+          }
+          resolve({
+            ok: Boolean(response?.ok),
+            result: response?.result,
+            error: response?.error ?? (response ? undefined : 'Нет ответа от расширения'),
+          });
+        },
+      );
+    } catch (e) {
+      resolve({ ok: false, error: e instanceof Error ? e.message : String(e) });
+    }
+  });
+}
+
+async function applyTranslation(labels: Labels): Promise<void> {
+  if (!ui || !currentResult || translating) return;
+  const targetLang = ui.langSelect.value;
+  translating = true;
+  setActionsEnabled(true);
+  ui.status.textContent = labels.translating;
+  if (progressTimer) clearInterval(progressTimer);
+  progressTimer = setInterval(() => {
+    try {
+      chrome.runtime.sendMessage({ type: 'GET_PROGRESS' }, (r: { progress?: { active?: boolean; phase?: string } } | undefined) => {
+        if (chrome.runtime.lastError) return;
+        if (translating && ui && r?.progress?.active && r.progress.phase) {
+          ui.status.textContent = r.progress.phase;
+        }
+      });
+    } catch {
+      /* ignore */
+    }
+  }, 800);
+  try {
+    const res = await sendTranslateMessage(currentResult, targetLang);
+    if (res.ok && res.result) {
+      renderResult(res.result, labels);
+    } else {
+      ui.status.textContent = `${labels.translateError}: ${res.error || ''}`;
+    }
+  } finally {
+    translating = false;
+    if (progressTimer) {
+      clearInterval(progressTimer);
+      progressTimer = null;
+    }
+    setActionsEnabled(Boolean(currentResult));
+  }
+}
+
 function renderResult(result: TranscriptResult, labels: Labels): void {
   if (!ui) return;
   currentResult = result;
-  const text = formatTranscriptText(result, 'minutes');
+  const text = formatTranscriptText(result, viewMode);
   ui.body.textContent = text;
   const mins = Math.max(1, Math.ceil(result.durationSec / 60));
   const title = result.title?.trim() || result.videoId;
-  ui.meta.textContent = `${title} · ${result.language || '—'} · ${mins} мин`;
+  let meta = `${title} · ${result.language || '—'} · ${mins} мин`;
+  if (result.translatedTo && result.originalLanguage) {
+    meta += ` · ${labels.translate} ${result.originalLanguage} → ${result.translatedTo}`;
+  }
+  ui.meta.textContent = meta;
   ui.status.textContent = '';
+  ui.langSelect.value = result.translatedTo ?? '';
+  updateModeButtons();
   setActionsEnabled(text.length > 0);
   ui.panel.hidden = false;
 }
@@ -365,6 +544,11 @@ function renderResult(result: TranscriptResult, labels: Labels): void {
 async function handleClick(labels: Labels): Promise<void> {
   const ref = parseVideoRef(location.href);
   if (!ref || !ui) return;
+  if (progressTimer) {
+    clearInterval(progressTimer);
+    progressTimer = null;
+  }
+  translating = false;
   currentVideoKey = `${ref.platform}:${ref.videoId}`;
   currentResult = null;
   ui.meta.textContent = '';
@@ -388,9 +572,28 @@ function bindUi(labels: Labels): void {
   ui.closeBtn.addEventListener('click', () => {
     if (ui) ui.panel.hidden = true;
   });
+  ui.minutesBtn.addEventListener('click', () => {
+    if (!ui || viewMode === 'minutes') return;
+    viewMode = 'minutes';
+    updateModeButtons();
+    if (currentResult) {
+      ui.body.textContent = formatTranscriptText(currentResult, viewMode);
+      setActionsEnabled(ui.body.textContent.length > 0);
+    }
+  });
+  ui.phrasesBtn.addEventListener('click', () => {
+    if (!ui || viewMode === 'phrases') return;
+    viewMode = 'phrases';
+    updateModeButtons();
+    if (currentResult) {
+      ui.body.textContent = formatTranscriptText(currentResult, viewMode);
+      setActionsEnabled(ui.body.textContent.length > 0);
+    }
+  });
+  ui.applyBtn.addEventListener('click', () => void applyTranslation(labels));
   ui.copyBtn.addEventListener('click', async () => {
     if (!ui || !currentResult) return;
-    const text = formatTranscriptText(currentResult, 'minutes');
+    const text = formatTranscriptText(currentResult, viewMode);
     try {
       await navigator.clipboard.writeText(text);
       showToast(labels.copied);
@@ -413,7 +616,7 @@ function bindUi(labels: Labels): void {
   });
   ui.txtBtn.addEventListener('click', () => {
     if (!ui || !currentResult) return;
-    downloadFile(`${currentResult.videoId}.txt`, formatTranscriptText(currentResult, 'minutes'), 'text/plain;charset=utf-8');
+    downloadFile(`${currentResult.videoId}.txt`, formatTranscriptText(currentResult, viewMode), 'text/plain;charset=utf-8');
   });
   ui.srtBtn.addEventListener('click', () => {
     if (!ui || !currentResult) return;
@@ -426,6 +629,7 @@ function init(): void {
   const labels = pickLabels();
   ui = createUi(labels);
   bindUi(labels);
+  updateModeButtons();
 
   const sync = (): void => {
     const ref = parseVideoRef(location.href);
