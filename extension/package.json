@@ -23,7 +23,7 @@
     "@types/chrome": "^0.0.268",
     "@vitest/coverage-v8": "^2.1.9",
     "playwright": "^1.60.0",
-    "typescript": "^5.6.3",
+    "typescript": "^7.1.2",
     "vite": "^5.4.11",
     "vitest": "^2.1.6"
   }
