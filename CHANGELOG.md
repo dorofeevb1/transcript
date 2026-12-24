@@ -27,6 +27,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - VK captions: parse subtitles from nested `al_video` payload; stop treating video CDN URLs (`clientType=13`) as subtitle tracks; clear "no subtitles" error.
 - Popup no longer restores a transcript from another video if a previous job finished within 10 minutes.
 
+### Tests
+- Playwright E2E suite `e2e/full.spec.ts` covers popup (Vimeo full flow, YouTube/Rutube/VK fetch, generic Whisper STT UI, no-captions error), in-page panel (button, modes, search, seek/highlight, translation, track selector, drag & persist, default position option), batch (translation, persistence, md/txt/json/srt.zip, invalid URL), and options page. Network-dependent cases skip when the site is unreachable.
+- Unit tests extended to 48 (Vimeo parser, ZIP writer, Vimeo URL parsing); `test:network` fixed for ANDROID Innertube + retries.
+
 ### Docs
 - Privacy policy updated: donation footer, optional ExtAds advertising (switchable off in settings), official builds collect no telemetry, optional self-hosted Plausible counter documented.
 
