@@ -507,6 +507,12 @@
   "platformVk": {
     "message": "VK Видео"
   },
+  "platformWeb": {
+    "message": "Веб-страница"
+  },
+  "sttGenericTitle": {
+    "message": "Распознавание звука"
+  },
   "themeToggle": {
     "message": "Сменить тему"
   },

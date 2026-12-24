@@ -10,7 +10,7 @@ export interface MinuteBlock {
   text: string;
 }
 
-export type VideoPlatform = 'youtube' | 'rutube' | 'vk';
+export type VideoPlatform = 'youtube' | 'rutube' | 'vk' | 'web';
 
 export interface TranscriptResult {
   platform?: VideoPlatform;

@@ -212,7 +212,13 @@ async function runLocalStt(
     if (signal.aborted) throw new Error(t('errCancelled'));
 
     const platformHint =
-      pageInfo.platform === 'rutube' ? 'Rutube' : pageInfo.platform === 'vk' ? 'VK' : 'YouTube';
+      pageInfo.platform === 'rutube'
+        ? 'Rutube'
+        : pageInfo.platform === 'vk'
+          ? 'VK'
+          : pageInfo.platform === 'web'
+            ? t('platformWeb')
+            : 'YouTube';
     const capped =
       videoDur > maxRecord
         ? t('phaseRecordingLimit', String(Math.ceil(maxRecord / 60)))
@@ -445,14 +451,23 @@ chrome.runtime.onMessage.addListener((message: MessageType & { target?: string }
       }
 
       if (message.type === 'GET_TRANSCRIPT') {
-        const tab = await queryActiveVideoTab();
-        const ref = parseVideoRef(tab.url ?? '');
-        if (
-          !ref ||
-          ref.platform !== message.platform ||
-          ref.videoId !== message.videoId
-        ) {
-          throw new Error(t('errVideoChanged'));
+        let tab: chrome.tabs.Tab;
+        if (message.platform === 'web') {
+          const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+          if (!active?.id || !active.url || !/^https?:/i.test(active.url)) {
+            throw new Error(t('errOpenVideoPage'));
+          }
+          tab = active;
+        } else {
+          tab = await queryActiveVideoTab();
+          const ref = parseVideoRef(tab.url ?? '');
+          if (
+            !ref ||
+            ref.platform !== message.platform ||
+            ref.videoId !== message.videoId
+          ) {
+            throw new Error(t('errVideoChanged'));
+          }
         }
 
         const mode = message.mode ?? 'captions';
@@ -471,12 +486,24 @@ chrome.runtime.onMessage.addListener((message: MessageType & { target?: string }
         let result: TranscriptResult;
 
         if (mode === 'local-stt') {
-          const pageInfo = await getPageInfoViaScript(
-            tab.id!,
-            message.videoId,
-            message.platform,
-          );
-          pageInfo.platform = message.platform;
+          let pageInfo: VideoPageInfo;
+          if (message.platform === 'web') {
+            pageInfo = {
+              platform: 'web',
+              videoId: message.videoId,
+              title: tab.title || tab.url || message.videoId,
+              durationSec: 0,
+              captionTracks: [],
+              isLive: false,
+            };
+          } else {
+            pageInfo = await getPageInfoViaScript(
+              tab.id!,
+              message.videoId,
+              message.platform,
+            );
+            pageInfo.platform = message.platform;
+          }
           result = await runLocalStt(pageInfo, tab.id!, message.streamId);
         } else {
           let pageInfo: VideoPageInfo | null = null;

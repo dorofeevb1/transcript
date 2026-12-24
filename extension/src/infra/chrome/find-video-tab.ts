@@ -5,6 +5,7 @@ const PLATFORM_TAB_URLS: Record<VideoPlatform, string[]> = {
   youtube: ['*://www.youtube.com/*', '*://youtube.com/*', '*://youtu.be/*'],
   rutube: ['*://rutube.ru/*', '*://*.rutube.ru/*'],
   vk: ['*://vk.com/*', '*://*.vk.com/*', '*://vkvideo.ru/*'],
+  web: ['http://*/*', 'https://*/*'],
 };
 
 /** Вкладка с нужным видео (popup часто не на видео-вкладке). */

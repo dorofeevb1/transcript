@@ -10,7 +10,8 @@
  */
 import { parseVideoRef } from '../shared/url-parser';
 import { downloadFile, formatTranscriptText, toSrt } from '../shared/export';
-import type { TranscriptResult } from '../domain/types';
+import { formatTime } from '../shared/segmenter';
+import type { TranscriptResult, VideoPlatform } from '../domain/types';
 
 const HOST_ID = 'video-transcript-inpage-root';
 
@@ -32,11 +33,13 @@ interface Labels {
   translating: string;
   original: string;
   translateError: string;
+  searchPlaceholder: string;
+  noMatches: string;
 }
 
 type ExtraLabels = Pick<
   Labels,
-  'viewMinutes' | 'viewPhrases' | 'translate' | 'apply' | 'translating' | 'original' | 'translateError'
+  'viewMinutes' | 'viewPhrases' | 'translate' | 'apply' | 'translating' | 'original' | 'translateError' | 'searchPlaceholder' | 'noMatches'
 >;
 
 const LABELS: Record<string, Omit<Labels, keyof ExtraLabels>> = {
@@ -123,6 +126,8 @@ const EXTRA_LABELS: Record<string, ExtraLabels> = {
     translating: 'Перевожу…',
     original: 'Оригинал',
     translateError: 'Не удалось перевести',
+    searchPlaceholder: 'Поиск по тексту…',
+    noMatches: 'Ничего не найдено',
   },
   en: {
     viewMinutes: 'By minutes',
@@ -132,6 +137,8 @@ const EXTRA_LABELS: Record<string, ExtraLabels> = {
     translating: 'Translating…',
     original: 'Original',
     translateError: 'Translation failed',
+    searchPlaceholder: 'Search transcript…',
+    noMatches: 'No matches',
   },
 };
 
@@ -167,7 +174,8 @@ interface InPageUi {
   panel: HTMLDivElement;
   meta: HTMLDivElement;
   status: HTMLDivElement;
-  body: HTMLPreElement;
+  body: HTMLDivElement;
+  searchInput: HTMLInputElement;
   toast: HTMLDivElement;
   copyBtn: HTMLButtonElement;
   txtBtn: HTMLButtonElement;
@@ -183,6 +191,11 @@ let ui: InPageUi | null = null;
 let currentResult: TranscriptResult | null = null;
 let currentVideoKey = '';
 let viewMode: 'minutes' | 'phrases' = 'minutes';
+let searchQuery = '';
+let currentTimeHandler: (() => void) | null = null;
+let currentTimeVideo: HTMLVideoElement | null = null;
+let uiLabels: Labels | null = null;
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
 let translating = false;
 let progressTimer: ReturnType<typeof setInterval> | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -236,10 +249,24 @@ function createUi(labels: Labels): InPageUi {
     .fp-status { padding: 8px 12px; font-size: 12px; color: #c9d3e6; }
     .fp-status:empty { display: none; }
     .fp-body {
-      margin: 0; padding: 8px 12px 12px; overflow: auto; white-space: pre-wrap; word-break: break-word;
-      font-size: 12px; line-height: 1.5; color: #e2e8f4; flex: 1 1 auto; min-height: 60px;
+      margin: 0; padding: 8px 12px 12px; overflow: auto; font-size: 12px; line-height: 1.5;
+      color: #e2e8f4; flex: 1 1 auto; min-height: 60px;
     }
     .fp-body:empty { display: none; }
+    .fp-line { padding: 2px 0; border-radius: 4px; }
+    .fp-line.current { background: rgba(79, 124, 192, .22); }
+    .fp-ts {
+      border: 0; background: transparent; color: #7fb0ff; font: inherit; font-size: 11px;
+      cursor: pointer; padding: 0 4px 0 0; white-space: nowrap;
+    }
+    .fp-ts:hover { text-decoration: underline; }
+    .fp-txt-mark { white-space: pre-wrap; word-break: break-word; }
+    .fp-search {
+      width: 100%; background: #1b2130; color: #dfe7f5; border: 1px solid rgba(255,255,255,.16);
+      border-radius: 7px; font-size: 12px; padding: 6px 8px;
+    }
+    .fp-search:disabled { opacity: .45; }
+    mark { background: #f2c94c; color: #111; border-radius: 2px; padding: 0 1px; }
     .fp-toast {
       position: fixed; z-index: 2147483647; right: 16px; bottom: 16px; padding: 8px 12px; border-radius: 8px;
       background: #1f7a4d; color: #fff; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.4);
@@ -267,6 +294,9 @@ function createUi(labels: Labels): InPageUi {
     </div>
     <div class="fp-meta"></div>
     <div class="fp-bar">
+      <input type="search" class="fp-search" />
+    </div>
+    <div class="fp-bar">
       <button type="button" class="fp-act fp-mode-min"></button>
       <button type="button" class="fp-act fp-mode-phr"></button>
     </div>
@@ -280,12 +310,15 @@ function createUi(labels: Labels): InPageUi {
       <button type="button" class="fp-act fp-srt"></button>
     </div>
     <div class="fp-status"></div>
-    <pre class="fp-body"></pre>
+    <div class="fp-body"></div>
   `;
   panel.querySelector('.fp-title')!.textContent = labels.title;
   const closeBtn = panel.querySelector('.fp-x') as HTMLButtonElement;
   closeBtn.textContent = '×';
   closeBtn.setAttribute('aria-label', labels.close);
+  const searchInput = panel.querySelector('.fp-search') as HTMLInputElement;
+  searchInput.placeholder = labels.searchPlaceholder;
+  searchInput.disabled = true;
   const minutesBtn = panel.querySelector('.fp-mode-min') as HTMLButtonElement;
   minutesBtn.textContent = labels.viewMinutes;
   const phrasesBtn = panel.querySelector('.fp-mode-phr') as HTMLButtonElement;
@@ -322,7 +355,8 @@ function createUi(labels: Labels): InPageUi {
     panel,
     meta: panel.querySelector('.fp-meta') as HTMLDivElement,
     status: panel.querySelector('.fp-status') as HTMLDivElement,
-    body: panel.querySelector('.fp-body') as HTMLPreElement,
+    body: panel.querySelector('.fp-body') as HTMLDivElement,
+    searchInput,
     toast,
     copyBtn,
     txtBtn,
@@ -356,6 +390,7 @@ function setActionsEnabled(enabled: boolean): void {
   ui.phrasesBtn.disabled = !controlsEnabled;
   ui.langSelect.disabled = !controlsEnabled;
   ui.applyBtn.disabled = !controlsEnabled;
+  ui.searchInput.disabled = !controlsEnabled;
 }
 
 function updateModeButtons(): void {
@@ -414,6 +449,8 @@ function resetPanelForVideo(key: string): void {
   currentVideoKey = key;
   currentResult = null;
   translating = false;
+  searchQuery = '';
+  cleanupTimeHighlight();
   if (progressTimer) {
     clearInterval(progressTimer);
     progressTimer = null;
@@ -422,12 +459,13 @@ function resetPanelForVideo(key: string): void {
   ui.panel.hidden = true;
   ui.meta.textContent = '';
   ui.status.textContent = '';
-  ui.body.textContent = '';
+  ui.body.replaceChildren();
+  ui.searchInput.value = '';
   setActionsEnabled(false);
 }
 
 async function requestTranscript(
-  platform: 'youtube' | 'rutube' | 'vk',
+  platform: VideoPlatform,
   videoId: string,
 ): Promise<{ ok: boolean; result?: TranscriptResult; error?: string }> {
   return new Promise((resolve) => {
@@ -522,11 +560,138 @@ async function applyTranslation(labels: Labels): Promise<void> {
   }
 }
 
+function getSeekVideo(): HTMLVideoElement | null {
+  const videos = Array.from(document.querySelectorAll('video')) as HTMLVideoElement[];
+  let best: HTMLVideoElement | null = null;
+  let bestArea = 0;
+  for (const v of videos) {
+    const r = v.getBoundingClientRect();
+    const area = r.width * r.height;
+    if (r.width >= 100 && r.height >= 60 && area > bestArea) {
+      best = v;
+      bestArea = area;
+    }
+  }
+  return best;
+}
+
+function cleanupTimeHighlight(): void {
+  if (currentTimeVideo && currentTimeHandler) {
+    currentTimeVideo.removeEventListener('timeupdate', currentTimeHandler);
+  }
+  currentTimeVideo = null;
+  currentTimeHandler = null;
+}
+
+function seekTo(seconds: number): void {
+  const v = getSeekVideo();
+  if (!v) return;
+  try {
+    v.currentTime = Math.max(0, seconds);
+    void v.play().catch(() => {});
+  } catch {
+    /* ignore */
+  }
+}
+
+function appendHighlighted(parent: HTMLElement, text: string, q: string): void {
+  if (!q) {
+    parent.textContent = text;
+    return;
+  }
+  const lower = text.toLowerCase();
+  let pos = 0;
+  while (pos < text.length) {
+    const i = lower.indexOf(q, pos);
+    if (i < 0) {
+      parent.appendChild(document.createTextNode(text.slice(pos)));
+      break;
+    }
+    if (i > pos) parent.appendChild(document.createTextNode(text.slice(pos, i)));
+    const mark = document.createElement('mark');
+    mark.textContent = text.slice(i, i + q.length);
+    parent.appendChild(mark);
+    pos = i + q.length;
+  }
+}
+
+function bindTimeHighlight(starts: number[], lineEls: HTMLElement[]): void {
+  cleanupTimeHighlight();
+  const v = getSeekVideo();
+  if (!v || !starts.length) return;
+  currentTimeVideo = v;
+  currentTimeHandler = () => {
+    const t = v.currentTime;
+    let idx = 0;
+    for (let i = 0; i < starts.length; i++) {
+      if (starts[i] <= t) idx = i;
+      else break;
+    }
+    lineEls.forEach((el, i) => el.classList.toggle('current', i === idx));
+    const cur = lineEls[idx];
+    if (cur && ui && !ui.panel.hidden) {
+      const br = ui.body.getBoundingClientRect();
+      const cr = cur.getBoundingClientRect();
+      if (cr.top < br.top) ui.body.scrollTop += cr.top - br.top - 4;
+      else if (cr.bottom > br.bottom) ui.body.scrollTop += cr.bottom - br.bottom + 4;
+    }
+  };
+  v.addEventListener('timeupdate', currentTimeHandler);
+  currentTimeHandler();
+}
+
+function renderTranscriptBody(): void {
+  if (!ui) return;
+  cleanupTimeHighlight();
+  const body = ui.body;
+  body.replaceChildren();
+  if (!currentResult) return;
+  const q = searchQuery.trim().toLowerCase();
+  const items =
+    viewMode === 'minutes'
+      ? currentResult.byMinute.map((b) => ({
+          start: b.start,
+          label: `[${formatTime(b.start)} – ${formatTime(b.end)}]`,
+          text: b.text,
+        }))
+      : currentResult.segments.map((s) => ({
+          start: s.start,
+          label: `[${formatTime(s.start)}]`,
+          text: s.text,
+        }));
+  const visible = q
+    ? items.filter((it) => it.text.toLowerCase().includes(q) || it.label.toLowerCase().includes(q))
+    : items;
+  if (q && visible.length === 0) {
+    const empty = document.createElement('div');
+    empty.textContent = uiLabels?.noMatches ?? 'Ничего не найдено';
+    body.appendChild(empty);
+    return;
+  }
+  const lineEls: HTMLElement[] = [];
+  const starts: number[] = [];
+  for (const item of visible) {
+    const line = document.createElement('div');
+    line.className = 'fp-line';
+    const ts = document.createElement('button');
+    ts.type = 'button';
+    ts.className = 'fp-ts';
+    ts.textContent = item.label;
+    ts.addEventListener('click', () => seekTo(item.start));
+    const span = document.createElement('span');
+    span.className = 'fp-txt-mark';
+    appendHighlighted(span, item.text, q);
+    line.append(ts, span);
+    body.appendChild(line);
+    lineEls.push(line);
+    starts.push(item.start);
+  }
+  if (!q) bindTimeHighlight(starts, lineEls);
+}
+
 function renderResult(result: TranscriptResult, labels: Labels): void {
   if (!ui) return;
   currentResult = result;
-  const text = formatTranscriptText(result, viewMode);
-  ui.body.textContent = text;
   const mins = Math.max(1, Math.ceil(result.durationSec / 60));
   const title = result.title?.trim() || result.videoId;
   let meta = `${title} · ${result.language || '—'} · ${mins} мин`;
@@ -537,7 +702,8 @@ function renderResult(result: TranscriptResult, labels: Labels): void {
   ui.status.textContent = '';
   ui.langSelect.value = result.translatedTo ?? '';
   updateModeButtons();
-  setActionsEnabled(text.length > 0);
+  renderTranscriptBody();
+  setActionsEnabled(ui.body.childElementCount > 0);
   ui.panel.hidden = false;
 }
 
@@ -551,8 +717,11 @@ async function handleClick(labels: Labels): Promise<void> {
   translating = false;
   currentVideoKey = `${ref.platform}:${ref.videoId}`;
   currentResult = null;
+  searchQuery = '';
+  cleanupTimeHighlight();
+  ui.searchInput.value = '';
   ui.meta.textContent = '';
-  ui.body.textContent = '';
+  ui.body.replaceChildren();
   ui.status.textContent = labels.loading;
   setActionsEnabled(false);
   ui.panel.hidden = false;
@@ -577,8 +746,8 @@ function bindUi(labels: Labels): void {
     viewMode = 'minutes';
     updateModeButtons();
     if (currentResult) {
-      ui.body.textContent = formatTranscriptText(currentResult, viewMode);
-      setActionsEnabled(ui.body.textContent.length > 0);
+      renderTranscriptBody();
+      setActionsEnabled(ui.body.childElementCount > 0);
     }
   });
   ui.phrasesBtn.addEventListener('click', () => {
@@ -586,9 +755,19 @@ function bindUi(labels: Labels): void {
     viewMode = 'phrases';
     updateModeButtons();
     if (currentResult) {
-      ui.body.textContent = formatTranscriptText(currentResult, viewMode);
-      setActionsEnabled(ui.body.textContent.length > 0);
+      renderTranscriptBody();
+      setActionsEnabled(ui.body.childElementCount > 0);
     }
+  });
+  ui.searchInput.addEventListener('input', () => {
+    searchQuery = ui?.searchInput.value ?? '';
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      if (currentResult) {
+        renderTranscriptBody();
+        setActionsEnabled(ui ? ui.body.childElementCount > 0 : false);
+      }
+    }, 180);
   });
   ui.applyBtn.addEventListener('click', () => void applyTranslation(labels));
   ui.copyBtn.addEventListener('click', async () => {
@@ -627,6 +806,7 @@ function bindUi(labels: Labels): void {
 function init(): void {
   if (document.getElementById(HOST_ID)) return;
   const labels = pickLabels();
+  uiLabels = labels;
   ui = createUi(labels);
   bindUi(labels);
   updateModeButtons();

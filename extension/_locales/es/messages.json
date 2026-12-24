@@ -507,6 +507,12 @@
   "platformVk": {
     "message": "VK Video"
   },
+  "platformWeb": {
+    "message": "Página web"
+  },
+  "sttGenericTitle": {
+    "message": "Transcripción de audio"
+  },
   "themeToggle": {
     "message": "Cambiar tema"
   },

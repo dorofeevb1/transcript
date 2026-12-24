@@ -342,6 +342,23 @@ function setVideoTitle(text: string, muted = false): void {
   el.classList.toggle('muted', muted);
 }
 
+function isGenericWebUrl(url?: string): boolean {
+  try {
+    const u = new URL(url ?? '');
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function hostLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
 async function refreshTabInfo(): Promise<{ platform: import('../domain/types').VideoPlatform; videoId: string } | null> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.url) {
@@ -350,6 +367,18 @@ async function refreshTabInfo(): Promise<{ platform: import('../domain/types').V
   }
   const ref = parseVideoRef(tab.url);
   if (!ref || !isVideoPageUrl(tab.url)) {
+    if (supportsLocalStt() && isGenericWebUrl(tab.url)) {
+      const sttRadio = document.querySelector<HTMLInputElement>(
+        'input[name="fetch-mode"][value="local-stt"]',
+      );
+      if (sttRadio && !sttRadio.checked) {
+        sttRadio.checked = true;
+        updateSttHint();
+      }
+      setVideoTitle(`${hostLabel(tab.url)} · ${t('sttGenericTitle')}`, true);
+      await updateServerStatusLine();
+      return null;
+    }
     setVideoTitle(t('errOpenVideo'), true);
     $('status-line').textContent = t('statusOpenVideo');
     return null;
@@ -488,11 +517,25 @@ async function fetchTranscript(force = false, streamIdFromClick?: string): Promi
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const ref = tab?.url ? parseVideoRef(tab.url) : null;
-  if (!ref || !tab?.url || !isVideoPageUrl(tab.url)) {
+  const videoPage = Boolean(ref && tab?.url && isVideoPageUrl(tab.url));
+  const genericSttPage = !videoPage && mode === 'local-stt' && supportsLocalStt() && isGenericWebUrl(tab?.url);
+  if (!videoPage && !genericSttPage) {
     showError(t('errOpenVideoFirst'));
     return;
   }
-  setVideoTitle(`${platformLabel(ref.platform)} · ${ref.videoId}`, true);
+  if (!tab?.url) {
+    showError(t('errOpenVideoFirst'));
+    return;
+  }
+  const platform: import('../domain/types').VideoPlatform = videoPage && ref ? ref.platform : 'web';
+  const videoId =
+    videoPage && ref ? ref.videoId : `web-${tab.id}-${Math.floor(Date.now() / 1000)}`;
+  setVideoTitle(
+    videoPage && ref
+      ? `${platformLabel(ref.platform)} · ${ref.videoId}`
+      : `${hostLabel(tab.url)} · ${t('sttGenericTitle')}`,
+    true,
+  );
 
   const options = await getOptions();
   setLoading(true);
@@ -514,15 +557,15 @@ async function fetchTranscript(force = false, streamIdFromClick?: string): Promi
     const timeoutMs =
       mode === 'local-stt'
         ? (maxRecord + 600) * 1000
-        : ref.platform === 'rutube'
+        : platform === 'rutube'
           ? 90_000
           : 60_000;
 
     const res = await sendRuntimeMessage<BackgroundResponse>(
       {
         type: 'GET_TRANSCRIPT',
-        platform: ref.platform,
-        videoId: ref.videoId,
+        platform,
+        videoId,
         force,
         mode,
         streamId,

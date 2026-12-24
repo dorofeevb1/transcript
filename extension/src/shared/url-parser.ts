@@ -73,5 +73,7 @@ export function platformLabel(platform: VideoPlatform): string {
       return 'Rutube';
     case 'vk':
       return t('platformVk');
+    case 'web':
+      return t('platformWeb');
   }
 }
