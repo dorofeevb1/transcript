@@ -9,7 +9,8 @@
 
 [![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?style=flat-square&logo=googlechrome&logoColor=white)](https://github.com/dorofeevb1/transcript)
 [![Firefox](https://img.shields.io/badge/Firefox-142%2B-FF7139?style=flat-square&logo=firefoxbrowser&logoColor=white)](docs/PUBLISHING_FIREFOX.md)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=flat-square&logo=typescript&logoColor=white)](extension/)
+
+[![CI](https://github.com/dorofeevb1/transcript/actions/workflows/ci.yml/badge.svg)](https://github.com/dorofeevb1/transcript/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-1.7.8-ff0033?style=flat-square)](extension/manifest.json)
 
 [Быстрый старт](#-быстрый-старт) · [Возможности](#-возможности) · [Документация](#-документация) · [Поддержка](#-поддержка)
