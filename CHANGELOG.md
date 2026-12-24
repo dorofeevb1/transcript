@@ -6,6 +6,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [1.8.4] - 2026-12-24
 
 ### Added
+- In-page «Стенограмма» button next to the video player on YouTube, Rutube and VK (Shadow DOM panel): click fetches captions and shows the transcript with Copy / .txt / .srt without opening the popup.
 - Optional ExtAds banner in the popup (bundled `extads-sdk.js`, rendered into `#extension-ads-slot`); disabled by default, opt-in via Options ("Show ads"). The Firefox build neither ships nor loads the SDK.
 
 ### Changed

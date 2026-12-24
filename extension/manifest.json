@@ -77,6 +77,20 @@
       ],
       "js": ["src/content/video-page.ts"],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://rutube.ru/*",
+        "https://*.rutube.ru/*",
+        "https://vk.com/*",
+        "https://*.vk.com/*",
+        "https://vkvideo.ru/*"
+      ],
+      "js": ["src/content/transcript-button.ts"],
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
