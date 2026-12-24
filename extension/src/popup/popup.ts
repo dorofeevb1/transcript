@@ -468,7 +468,9 @@ async function restoreSession(): Promise<void> {
 
   const ref = await refreshTabInfo();
 
-  if (job.finishedAt && Date.now() - job.finishedAt < 10 * 60_000) {
+  const jobMatchesTab =
+    !!ref && job.platform === ref.platform && job.videoId === ref.videoId;
+  if (jobMatchesTab && job.finishedAt && Date.now() - job.finishedAt < 10 * 60_000) {
     if (job.error) showError(job.error);
     else await loadResultForJob(job);
     return;

@@ -40,7 +40,7 @@
   const remember = (url: string) => {
     if (
       !url ||
-      !/okcdn\.ru|subId=|subtitle|\.vtt|\.srt|type=13\b/i.test(url) ||
+      !/subId=|subtitle|\.vtt|\.srt|[?&]type=13(?:&|$)/i.test(url) ||
       store.includes(url)
     ) {
       return;

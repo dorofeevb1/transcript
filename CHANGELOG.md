@@ -13,6 +13,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Removed the developer-oriented "Pro waitlist" and analytics-endpoint cards from the Options page.
 - README: license section now points to the MIT LICENSE file.
 
+### Fixed
+- ExtAds CSP no longer blocks background fetches to YouTube, Rutube, Google Translate and the local Whisper server; restored `*.rtbcdn.ru` host permission for Rutube subtitle files.
+- YouTube captions: Innertube requests now use the ANDROID client (with `androidSdkVersion`, `hl`, `gl`, client headers, `Origin`/`Referer`), fixing HTTP 403 on caption fetch.
+- VK captions: parse subtitles from nested `al_video` payload; stop treating video CDN URLs (`clientType=13`) as subtitle tracks; clear "no subtitles" error.
+- Popup no longer restores a transcript from another video if a previous job finished within 10 minutes.
+
 ### Docs
 - Privacy policy updated: donation footer, optional ExtAds advertising (switchable off in settings), official builds collect no telemetry, optional self-hosted Plausible counter documented.
 

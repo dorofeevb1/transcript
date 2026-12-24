@@ -2,8 +2,17 @@ import type { CaptionTrack, Segment } from '../../domain/types';
 import { pickCaptionTrack } from './youtube-helpers';
 
 const INNERTUBE_CONTEXT = {
-  client: { clientName: 'WEB', clientVersion: '2.20240101.00.00' },
+  client: {
+    clientName: 'ANDROID',
+    clientVersion: '20.10.38',
+    androidSdkVersion: 30,
+    hl: 'en',
+    gl: 'US',
+  },
 };
+
+const INNERTUBE_USER_AGENT =
+  'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip';
 
 function decodeHtml(text: string): string {
   return text
@@ -77,10 +86,17 @@ export async function fetchCaptionsViaInnertube(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'User-Agent': INNERTUBE_USER_AGENT,
+        'X-YouTube-Client-Name': '3',
+        'X-YouTube-Client-Version': '20.10.38',
+        Origin: 'https://www.youtube.com',
+        Referer: 'https://www.youtube.com/',
       },
       body: JSON.stringify({
         context: INNERTUBE_CONTEXT,
         videoId,
+        contentCheckOk: true,
+        racyCheckOk: true,
       }),
     },
   );

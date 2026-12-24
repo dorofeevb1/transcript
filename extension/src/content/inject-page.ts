@@ -577,15 +577,23 @@ export async function fetchVkCaptionsInPage(
     if (data && typeof data === 'object' && data !== null && 'payload' in data) {
       data = (data as { payload: unknown }).payload;
     }
-    if (!Array.isArray(data)) return null;
-    for (let i = data.length - 1; i >= 0; i--) {
-      const item = data[i];
-      if (!item || typeof item !== 'object') continue;
-      const player = (item as { player?: { params?: unknown[] } }).player;
-      const p0 = player?.params?.[0];
-      if (p0 && typeof p0 === 'object') return p0 as Record<string, unknown>;
-    }
-    return null;
+    const findParams = (node: unknown, depth: number): Record<string, unknown> | null => {
+      if (!node || typeof node !== 'object' || depth > 8) return null;
+      if (!Array.isArray(node)) {
+        const obj = node as Record<string, unknown>;
+        const player = obj.player as { params?: unknown[] } | undefined;
+        const p0 = player?.params?.[0];
+        if (p0 && typeof p0 === 'object') return p0 as Record<string, unknown>;
+        if (obj.subs && typeof obj.subs === 'object') return obj;
+      }
+      const children = Array.isArray(node) ? node : Object.values(node);
+      for (const child of children) {
+        const found = findParams(child, depth + 1);
+        if (found) return found;
+      }
+      return null;
+    };
+    return findParams(data, 0);
   };
 
   const parseM3u8SubtitleTracks = async (masterUrl: string): Promise<SubTrack[]> => {
@@ -626,7 +634,7 @@ export async function fetchVkCaptionsInPage(
       const perf = performance.getEntriesByType('resource');
       for (const e of perf) {
         const name = (e as PerformanceResourceTiming).name;
-        if (/okcdn\.ru|subId=|subtitle|\.vtt|\.srt/i.test(name)) urls.push(name);
+        if (/subId=|subtitle|\.vtt|\.srt|[?&]type=13(?:&|$)/i.test(name)) urls.push(name);
       }
     } catch {
       /* ignore */
@@ -793,8 +801,6 @@ export async function fetchVkCaptionsInPage(
   const scrapeUrlsFromDom = (): string[] => {
     const urls: string[] = [];
     const patterns = [
-      /https?:\/\/vkvd\d+\.okcdn\.ru\/[^"'\s\\]+/gi,
-      /https?:\\?\/\\?\/vkvd\d+\\.okcdn\\.ru\\?\/[^"'\s\\]+/gi,
       /https?:\/\/[^"'\s\\]+\.vtt/gi,
       /https?:\/\/[^"'\s\\]+\.srt/gi,
       /"(https?:[^"]*subId=[^"]+)"/gi,
