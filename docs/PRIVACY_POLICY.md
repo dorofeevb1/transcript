@@ -9,7 +9,7 @@ this repository.
 
 ## TL;DR
 
-- No developer-owned servers. No advertising.
+- No developer-owned servers. Ads are optional: a small ExtAds banner in the popup can be turned off in settings.
 - No telemetry is collected by official builds.
 - All data stays on your device unless you explicitly click an action that
   contacts a third-party site (YouTube, Rutube, VK, Google Translate, or
@@ -26,7 +26,27 @@ with a link to the author's CloudTips page (RU) or Ko-fi (other locales).
 - The extension sends no data to the donation service itself. Clicking the
   link opens the payment page in a new tab; that site follows its own
   privacy policy.
-- The extension contains no ad SDKs, no ad slots and no ad identifiers.
+- The Firefox build contains no ad SDK and never loads one. The Chrome build can
+  show ad banners from ExtAds (see below); ads can be switched off in settings.
+
+## Advertising (ExtAds)
+
+The Chrome build may show a labelled banner ("Ads by ExtAds") inside the
+popup. It is rendered by a bundled copy of the ExtAds SDK
+(`extension/public/extads-sdk.js`).
+
+- Ads can be switched off at any time in the extension options
+  ("Show ads" / «Показывать рекламу»).
+- To load banners and report anonymous statistics, the SDK contacts
+  `https://config.ext-ads.com` and `https://events.ext-ads.com` and loads
+  banner images from `https://banners.ext-ads.com` and
+  `https://img2.ext-ads.com`.
+- The SDK sends a random per-install id (kept in the popup's local storage as
+  `ext_ads_client_id`), the operating system, the two/three-letter browser
+  language, the SDK build, the approximate country resolved from your IP
+  address, and banner view/click events. It does not send your name, email,
+  browsing history, page URLs or video titles.
+- The Firefox build does not include or load the ExtAds SDK.
 
 ## Analytics
 
@@ -48,6 +68,10 @@ personal identifiers — and can be opted out of in the extension settings
 | `chrome.storage.local` | History list (video ID, title, timestamp)                 | until cleared |
 | `chrome.storage.local` | `donation.dismissed` flag                                 | until cleared |
 | `chrome.storage.sync`  | UI language, transcript display mode, Whisper server URL  | until cleared |
+
+The ExtAds SDK additionally keeps a few ad-related keys in the popup's
+`localStorage`: a random install id (`ext_ads_client_id`), the resolved
+country code, per-banner view counters and pending repeat counters.
 
 You can clear all of this by removing the extension. There is no remote
 account to delete because there is no account.
@@ -113,6 +137,8 @@ the Vite build strips it out via `scripts/patch-firefox-manifest.mjs`.
 | `https://*.vkuser.net/*`           | Alternate VK media CDN                                 |
 | `https://*.mycdn.me/*`             | Alternate VK media CDN                                 |
 | `https://translate.googleapis.com/*` | Translate action (only when the user clicks)        |
+| `https://config.ext-ads.com/*`     | ExtAds banner configuration (Chrome build only)        |
+| `https://events.ext-ads.com/*`     | ExtAds anonymous view/click counters and country lookup |
 | `http://127.0.0.1:8765/*`          | Loopback to the user-run Whisper server                |
 | `http://localhost:8765/*`          | Loopback alias for the same server                     |
 

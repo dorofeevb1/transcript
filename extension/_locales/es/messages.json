@@ -536,5 +536,11 @@
   },
   "downloadLink": {
     "message": "Descargar ↗"
+  },
+  "optionsShowAds": {
+    "message": "Mostrar anuncios"
+  },
+  "optionsShowAdsHint": {
+    "message": "Pequeño banner de ExtAds en el popup. Puedes desactivarlo en cualquier momento."
   }
 }

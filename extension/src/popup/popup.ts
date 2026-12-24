@@ -23,6 +23,7 @@ import { getTranslateLanguages } from '../infra/translate/languages';
 import { isVideoPageUrl, parseVideoRef, platformLabel } from '../shared/url-parser';
 import type { HistoryEntry } from '../infra/storage/history.repo';
 import type { BackgroundResponse, TranscriptResult } from '../domain/types';
+import { mountPopupAds } from '../shared/ads';
 import { mountDonationFooter, trackActivateOnce, trackInstallOnce } from '../shared/monetization';
 import { WHISPER_SERVER_DOWNLOAD_URL } from '../shared/whisper-download';
 
@@ -667,6 +668,7 @@ void (async () => {
   void renderHistoryList();
   void restoreSession();
   void trackInstallOnce();
+  void mountPopupAds();
   const donationHost = document.getElementById('donation-host');
   if (donationHost) void mountDonationFooter(donationHost);
 })();

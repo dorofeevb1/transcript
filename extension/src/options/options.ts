@@ -42,6 +42,7 @@ async function loadFormValues(): Promise<void> {
   (document.getElementById('sttLanguage') as HTMLSelectElement).value = opts.sttLanguage;
   (document.getElementById('blockSizeSec') as HTMLSelectElement).value = String(opts.blockSizeSec);
   (document.getElementById('markSilentMinutes') as HTMLInputElement).checked = opts.markSilentMinutes;
+  (document.getElementById('showAds') as HTMLInputElement).checked = opts.showAds !== false;
   const maxSel = document.getElementById('sttMaxRecordSec') as HTMLSelectElement;
   const maxVal = String(opts.sttMaxRecordSec ?? 300);
   if (Array.from(maxSel.options).some((o) => o.value === maxVal)) {
@@ -96,6 +97,9 @@ async function persistField(id: string): Promise<void> {
     case 'markSilentMinutes':
       next.markSilentMinutes = (document.getElementById('markSilentMinutes') as HTMLInputElement).checked;
       break;
+    case 'showAds':
+      next.showAds = (document.getElementById('showAds') as HTMLInputElement).checked;
+      break;
     default:
       return;
   }
@@ -112,6 +116,7 @@ function bindAutosave(): void {
     'sttMaxRecordSec',
     'blockSizeSec',
     'markSilentMinutes',
+    'showAds',
   ];
   for (const id of ids) {
     const el = document.getElementById(id);

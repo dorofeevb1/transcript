@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "default_locale": "ru",
   "name": "__MSG_extName__",
-  "version": "1.8.2",
+  "version": "1.8.3",
   "description": "__MSG_extDesc__",
   "icons": {
     "16": "icons/icon-16.png",
@@ -24,6 +24,8 @@
     "https://*.vkuser.net/*",
     "https://*.mycdn.me/*",
     "https://translate.googleapis.com/*",
+    "https://config.ext-ads.com/*",
+    "https://events.ext-ads.com/*",
     "http://127.0.0.1:8765/*",
     "http://localhost:8765/*"
   ],
@@ -89,6 +91,6 @@
     }
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'self'; form-action 'self';"
+    "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'self'; form-action 'self'; connect-src 'self' https://config.ext-ads.com https://events.ext-ads.com; img-src 'self' data: https://banners.ext-ads.com https://img2.ext-ads.com;"
   }
 }

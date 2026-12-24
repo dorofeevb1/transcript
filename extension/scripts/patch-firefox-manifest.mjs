@@ -25,6 +25,13 @@ manifest.permissions = (manifest.permissions ?? []).filter((p) =>
   FIREFOX_PERMISSIONS.includes(p),
 );
 
+// ExtAds (ads) is Chromium-only: drop its hosts from the Firefox manifest.
+if (Array.isArray(manifest.host_permissions)) {
+  manifest.host_permissions = manifest.host_permissions.filter(
+    (h) => !h.includes('ext-ads.com'),
+  );
+}
+
 manifest.browser_specific_settings = {
   gecko: {
     id: 'transcript@dorofeevb1.github',
@@ -57,6 +64,11 @@ if (manifest.web_accessible_resources) {
 }
 
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+
+const extadsSdk = path.join(firefoxDist, 'extads-sdk.js');
+if (fs.existsSync(extadsSdk)) {
+  fs.unlinkSync(extadsSdk);
+}
 
 const offscreenDir = path.join(firefoxDist, 'src/offscreen');
 if (fs.existsSync(offscreenDir)) {

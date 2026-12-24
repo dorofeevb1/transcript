@@ -378,3 +378,8 @@ body::-webkit-scrollbar-thumb {
 .donation-dismiss:hover {
   color: var(--fg);
 }
+
+/* ExtAds banner slot: spacing only, the SDK renders the block itself */
+#extension-ads-slot { margin: 8px 0; }
+#extension-ads-slot:empty { display: none; }
+#ext-ads-banner-container { margin: 8px 0; }
