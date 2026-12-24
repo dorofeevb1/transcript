@@ -568,6 +568,6 @@
     "message": "Werbung anzeigen"
   },
   "optionsShowAdsHint": {
-    "message": "Kleines ExtAds-Banner im Popup. Jederzeit deaktivierbar."
+    "message": "Kleines ExtAds-Banner im Popup. Standardmäßig deaktiviert."
   }
 }

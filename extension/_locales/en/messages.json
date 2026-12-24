@@ -616,6 +616,6 @@
     "message": "Show ads"
   },
   "optionsShowAdsHint": {
-    "message": "A small ExtAds banner in the popup. You can turn it off at any time."
+    "message": "A small ExtAds banner in the popup. Off by default."
   }
 }

@@ -6,9 +6,9 @@
  * banner ("Ads by ExtAds") into `#extension-ads-slot` and reports anonymous
  * views/clicks; see docs/PRIVACY_POLICY.md.
  *
- * Ads are optional: users can switch them off in Options (`showAds` option).
- * The Firefox build never loads the SDK — ExtAds supports Chromium-based
- * browsers only.
+ * Ads are opt-in: disabled by default, users can enable them in Options
+ * (`showAds` option). The Firefox build never loads the SDK — ExtAds
+ * supports Chromium-based browsers only.
  */
 import { getOptions } from '../infra/chrome/storage';
 
@@ -21,8 +21,7 @@ export function shouldLoadAds(
   isFirefox: boolean,
 ): boolean {
   if (isFirefox) return false;
-  if (opts?.showAds === false) return false;
-  return true;
+  return opts?.showAds === true;
 }
 
 function isFirefoxBuild(): boolean {

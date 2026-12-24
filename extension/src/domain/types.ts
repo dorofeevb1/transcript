@@ -52,7 +52,7 @@ export interface VideoPageInfo {
 
 export interface ExtensionOptions {
   serverUrl: string;
-  /** Показывать рекламный блок ExtAds в popup (по умолчанию да; отключается в настройках). */
+  /** Показывать рекламный блок ExtAds в popup (по умолчанию выключен; включается в настройках). */
   showAds?: boolean;
   /** Язык кнопок и подписей расширения; auto — из языка системы/браузера. */
   uiLocale?: 'auto' | 'ru' | 'en' | 'uk' | 'de' | 'es' | 'fr';
@@ -66,7 +66,7 @@ export interface ExtensionOptions {
 
 export const DEFAULT_OPTIONS: ExtensionOptions = {
   serverUrl: 'http://127.0.0.1:8765',
-  showAds: true,
+  showAds: false,
   uiLocale: 'auto',
   captionLanguage: 'auto',
   blockSizeSec: 60,

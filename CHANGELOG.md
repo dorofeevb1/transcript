@@ -3,10 +3,10 @@
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.8.3] — 2026-12-24
+## [1.8.4] - 2026-12-24
 
 ### Added
-- Optional ExtAds banner in the popup (bundled `extads-sdk.js`, rendered into `#extension-ads-slot`); enabled by default and switchable off in Options ("Show ads"). The Firefox build neither ships nor loads the SDK.
+- Optional ExtAds banner in the popup (bundled `extads-sdk.js`, rendered into `#extension-ads-slot`); disabled by default, opt-in via Options ("Show ads"). The Firefox build neither ships nor loads the SDK.
 
 ### Changed
 - Donation footer in the popup now links to the real CloudTips page (RU locale); Ko-fi stays hidden until configured.
@@ -14,7 +14,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - README: license section now points to the MIT LICENSE file.
 
 ### Docs
-- Privacy policy updated: donation footer, no advertising, official builds collect no telemetry, optional self-hosted Plausible counter documented.
+- Privacy policy updated: donation footer, optional ExtAds advertising (switchable off in settings), official builds collect no telemetry, optional self-hosted Plausible counter documented.
 
 ## [1.8.2] — 2026-05-27
 

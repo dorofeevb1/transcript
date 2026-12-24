@@ -541,6 +541,6 @@
     "message": "Afficher les publicités"
   },
   "optionsShowAdsHint": {
-    "message": "Petite bannière ExtAds dans le popup. Désactivable à tout moment."
+    "message": "Petite bannière ExtAds dans le popup. Désactivée par défaut."
   }
 }

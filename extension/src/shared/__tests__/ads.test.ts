@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { EXTADS_SDK_FILE, EXTADS_SLOT_SELECTOR, shouldLoadAds } from '../ads';
 
 describe('shouldLoadAds', () => {
-  it('loads ads by default (option not set)', () => {
-    expect(shouldLoadAds(undefined, false)).toBe(true);
-    expect(shouldLoadAds({}, false)).toBe(true);
+  it('does not load ads by default (option not set)', () => {
+    expect(shouldLoadAds(undefined, false)).toBe(false);
+    expect(shouldLoadAds({}, false)).toBe(false);
   });
 
   it('loads ads when the option is explicitly enabled', () => {

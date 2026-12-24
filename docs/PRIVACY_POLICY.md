@@ -27,7 +27,8 @@ with a link to the author's CloudTips page (RU) or Ko-fi (other locales).
   link opens the payment page in a new tab; that site follows its own
   privacy policy.
 - The Firefox build contains no ad SDK and never loads one. The Chrome build can
-  show ad banners from ExtAds (see below); ads can be switched off in settings.
+  show ad banners from ExtAds (see below); ads are off by default and must be
+  enabled in settings.
 
 ## Advertising (ExtAds)
 
@@ -35,8 +36,8 @@ The Chrome build may show a labelled banner ("Ads by ExtAds") inside the
 popup. It is rendered by a bundled copy of the ExtAds SDK
 (`extension/public/extads-sdk.js`).
 
-- Ads can be switched off at any time in the extension options
-  ("Show ads" / «Показывать рекламу»).
+- Ads are disabled by default and can be enabled or switched off at any time
+  in the extension options ("Show ads" / «Показывать рекламу»).
 - To load banners and report anonymous statistics, the SDK contacts
   `https://config.ext-ads.com` and `https://events.ext-ads.com` and loads
   banner images from `https://banners.ext-ads.com` and

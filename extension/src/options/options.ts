@@ -42,7 +42,7 @@ async function loadFormValues(): Promise<void> {
   (document.getElementById('sttLanguage') as HTMLSelectElement).value = opts.sttLanguage;
   (document.getElementById('blockSizeSec') as HTMLSelectElement).value = String(opts.blockSizeSec);
   (document.getElementById('markSilentMinutes') as HTMLInputElement).checked = opts.markSilentMinutes;
-  (document.getElementById('showAds') as HTMLInputElement).checked = opts.showAds !== false;
+  (document.getElementById('showAds') as HTMLInputElement).checked = opts.showAds === true;
   const maxSel = document.getElementById('sttMaxRecordSec') as HTMLSelectElement;
   const maxVal = String(opts.sttMaxRecordSec ?? 300);
   if (Array.from(maxSel.options).some((o) => o.value === maxVal)) {
