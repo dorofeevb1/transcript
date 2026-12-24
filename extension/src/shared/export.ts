@@ -51,8 +51,7 @@ function vttTime(sec: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${s.padStart(6, '0')}`;
 }
 
-export function downloadFile(filename: string, content: string, mime: string): void {
-  const blob = new Blob([content], { type: mime });
+export function downloadBlobFile(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -62,6 +61,10 @@ export function downloadFile(filename: string, content: string, mime: string): v
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+export function downloadFile(filename: string, content: string, mime: string): void {
+  downloadBlobFile(filename, new Blob([content], { type: mime }));
 }
 
 export function sourceLabel(result: Pick<TranscriptResult, 'source' | 'platform'>): string {

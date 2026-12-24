@@ -97,9 +97,11 @@
             <button type="button" id="btn-batch" class="btn btn-primary btn-sm" data-i18n="batchRun">
               Обработать
             </button>
+            <select id="batch-lang" class="batch-lang" data-i18n-title="translate"></select>
             <button type="button" id="btn-batch-md" class="btn btn-ghost btn-sm" disabled>.md</button>
             <button type="button" id="btn-batch-txt" class="btn btn-ghost btn-sm" disabled>.txt</button>
             <button type="button" id="btn-batch-json" class="btn btn-ghost btn-sm" disabled>.json</button>
+            <button type="button" id="btn-batch-srt" class="btn btn-ghost btn-sm" disabled>.srt (zip)</button>
           </div>
           <p id="batch-status" class="hint"></p>
           <ul id="batch-list" class="batch-list"></ul>
@@ -168,7 +170,14 @@
 
         <section id="result-section" class="card result-section hidden">
           <p id="result-meta" class="result-meta"></p>
-          <pre id="output" class="output"></pre>
+          <input
+            type="search"
+            id="result-search"
+            class="result-search"
+            data-i18n-placeholder="resultSearchPlaceholder"
+            placeholder="Поиск по тексту…"
+          />
+          <div id="output" class="output transcript-lines"></div>
         </section>
       </div>
 

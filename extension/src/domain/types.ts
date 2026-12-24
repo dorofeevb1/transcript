@@ -87,9 +87,11 @@ export type MessageType =
       force?: boolean;
       mode?: 'captions' | 'local-stt';
       streamId?: string;
+      captionLanguage?: 'ru' | 'en' | 'auto';
     }
   | { type: 'TRANSLATE'; result: TranscriptResult; targetLang: string }
   | { type: 'FETCH_URL_TRANSCRIPT'; url: string }
+  | { type: 'EXPAND_PLAYLIST'; url: string }
   | { type: 'CANCEL_STT' }
   | { type: 'GET_PROGRESS' }
   | { type: 'SW_PING' }
@@ -119,6 +121,7 @@ export interface BackgroundResponse {
   ok: boolean;
   error?: string;
   result?: TranscriptResult;
+  urls?: string[];
   progress?: ProgressState;
   job?: StoredJob;
   text?: string;

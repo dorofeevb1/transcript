@@ -549,6 +549,12 @@
   "optionsButtonPositionHint": {
     "message": "Le bouton se déplace à la souris — sa position est conservée après rechargement. Cette option la réinitialise."
   },
+  "resultSearchPlaceholder": {
+    "message": "Rechercher dans la transcription…"
+  },
+  "resultNoMatches": {
+    "message": "Aucun résultat"
+  },
   "themeToggle": {
     "message": "Changer de thème"
   },

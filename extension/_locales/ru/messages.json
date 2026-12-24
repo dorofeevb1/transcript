@@ -549,6 +549,12 @@
   "optionsButtonPositionHint": {
     "message": "Кнопку можно перетащить мышью — позиция сохранится после перезагрузки страницы. Смена этого параметра сбросит её."
   },
+  "resultSearchPlaceholder": {
+    "message": "Поиск по тексту…"
+  },
+  "resultNoMatches": {
+    "message": "Ничего не найдено"
+  },
   "themeToggle": {
     "message": "Сменить тему"
   },

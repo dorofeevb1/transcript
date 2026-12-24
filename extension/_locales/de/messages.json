@@ -549,6 +549,12 @@
   "optionsButtonPositionHint": {
     "message": "Die Schaltfläche lässt sich per Maus ziehen — die Position bleibt nach dem Neuladen erhalten. Diese Option setzt sie zurück."
   },
+  "resultSearchPlaceholder": {
+    "message": "Transkript durchsuchen…"
+  },
+  "resultNoMatches": {
+    "message": "Keine Treffer"
+  },
   "themeToggle": {
     "message": "Design wechseln"
   },

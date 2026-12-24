@@ -99,8 +99,12 @@ async function fetchCaptionsTranscript(
   pageInfo: VideoPageInfo | null,
   force: boolean,
   signal: AbortSignal,
+  captionLanguage?: 'ru' | 'en' | 'auto',
 ): Promise<TranscriptResult> {
-  const options = await getOptions();
+  const baseOptions = await getOptions();
+  const options = captionLanguage
+    ? { ...baseOptions, captionLanguage }
+    : baseOptions;
 
   // Cache check first so we don't flicker the "loading" phase on hits.
   if (!force) {
@@ -333,6 +337,24 @@ function waitForTabComplete(tabId: number, timeoutMs = 25000): Promise<void> {
   });
 }
 
+async function expandYouTubePlaylist(url: string): Promise<string[]> {
+  const u = new URL(url);
+  const list = u.searchParams.get('list');
+  if (!list) throw new Error('Не указан list в ссылке на плейлист');
+  const res = await fetch(`https://www.youtube.com/playlist?list=${encodeURIComponent(list)}`, {
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36',
+      'Accept-Language': 'en-US,en;q=0.9',
+    },
+  });
+  if (!res.ok) throw new Error(`YouTube playlist: HTTP ${res.status}`);
+  const html = await res.text();
+  const ids = [...new Set([...html.matchAll(/"videoId":"([\w-]{11})"/g)].map((m) => m[1]))];
+  if (!ids.length) throw new Error('В плейлисте не найдено видео');
+  return ids.slice(0, 100).map((id) => `https://www.youtube.com/watch?v=${id}`);
+}
+
 async function fetchUrlTranscript(url: string): Promise<TranscriptResult> {
   const ref = parseVideoRef(url);
   if (!ref) throw new Error('Неподдерживаемая ссылка');
@@ -434,6 +456,17 @@ chrome.runtime.onMessage.addListener((message: MessageType & { target?: string }
         return;
       }
 
+      if (message.type === 'EXPAND_PLAYLIST') {
+        try {
+          const urls = await expandYouTubePlaylist(message.url);
+          sendResponse({ ok: true, urls } satisfies BackgroundResponse);
+        } catch (e) {
+          const raw = e instanceof Error ? e.message : String(e);
+          sendResponse({ ok: false, error: localizeError(raw) } satisfies BackgroundResponse);
+        }
+        return;
+      }
+
       if (message.type === 'SW_PING' || message.type === 'GET_PROGRESS') {
         const job = await loadJob();
         if (job.active) progress = jobToProgress(job);
@@ -517,7 +550,30 @@ chrome.runtime.onMessage.addListener((message: MessageType & { target?: string }
 
         resetServerTranslateEngine();
 
-        const tabId = await resolveTranslateTabId(inputPlatform, input.videoId);
+        let tabId = await resolveTranslateTabId(inputPlatform, input.videoId);
+        let tempTranslateTabId: number | undefined;
+        if (tabId == null && inputPlatform !== 'web') {
+          const platformUrls: Record<string, string> = {
+            youtube: `https://www.youtube.com/watch?v=${encodeURIComponent(input.videoId)}`,
+            rutube: `https://rutube.ru/video/${encodeURIComponent(input.videoId)}/`,
+            vk: `https://vkvideo.ru/video${input.videoId}`,
+            vimeo: `https://vimeo.com/${encodeURIComponent(input.videoId)}`,
+          };
+          const url = platformUrls[inputPlatform];
+          if (url) {
+            try {
+              const tempTab = await chrome.tabs.create({ url, active: false });
+              if (tempTab.id) {
+                tempTranslateTabId = tempTab.id;
+                await waitForTabComplete(tempTab.id, 15000);
+                await new Promise((r) => setTimeout(r, 1200));
+                tabId = tempTab.id;
+              }
+            } catch {
+              /* fall back to direct */
+            }
+          }
+        }
 
         let translateServerUrl: string | undefined = options.serverUrl;
         if (translateServerUrl) {
@@ -564,6 +620,9 @@ chrome.runtime.onMessage.addListener((message: MessageType & { target?: string }
           throw e;
         } finally {
           stopKeepAlive();
+          if (tempTranslateTabId != null) {
+            void chrome.tabs.remove(tempTranslateTabId).catch(() => {});
+          }
         }
         return;
       }
@@ -643,6 +702,7 @@ chrome.runtime.onMessage.addListener((message: MessageType & { target?: string }
             pageInfo,
             Boolean(message.force),
             ctl.signal,
+            message.captionLanguage,
           );
         }
 

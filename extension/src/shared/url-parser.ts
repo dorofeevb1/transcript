@@ -39,6 +39,12 @@ export function parseVideoRef(url: string): VideoRef | null {
       return null;
     }
 
+    if (host === 'vimeo.com' || host.endsWith('.vimeo.com')) {
+      const segs = u.pathname.split('/').filter(Boolean);
+      const id = [...segs].reverse().find((s) => /^\d+$/.test(s));
+      return id ? { platform: 'vimeo', videoId: id } : null;
+    }
+
     if (host === 'vk.com' || host === 'vkvideo.ru' || host.endsWith('.vk.com')) {
       const fromPath = u.pathname.match(VK_VIDEO_RE);
       if (fromPath) {
@@ -73,6 +79,8 @@ export function platformLabel(platform: VideoPlatform): string {
       return 'Rutube';
     case 'vk':
       return t('platformVk');
+    case 'vimeo':
+      return 'Vimeo';
     case 'web':
       return t('platformWeb');
   }

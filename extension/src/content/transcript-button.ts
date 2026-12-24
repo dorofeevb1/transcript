@@ -36,11 +36,25 @@ interface Labels {
   translateError: string;
   searchPlaceholder: string;
   noMatches: string;
+  trackAuto: string;
+  trackRu: string;
+  trackEn: string;
 }
 
 type ExtraLabels = Pick<
   Labels,
-  'viewMinutes' | 'viewPhrases' | 'translate' | 'apply' | 'translating' | 'original' | 'translateError' | 'searchPlaceholder' | 'noMatches'
+  | 'viewMinutes'
+  | 'viewPhrases'
+  | 'translate'
+  | 'apply'
+  | 'translating'
+  | 'original'
+  | 'translateError'
+  | 'searchPlaceholder'
+  | 'noMatches'
+  | 'trackAuto'
+  | 'trackRu'
+  | 'trackEn'
 >;
 
 const LABELS: Record<string, Omit<Labels, keyof ExtraLabels>> = {
@@ -129,6 +143,9 @@ const EXTRA_LABELS: Record<string, ExtraLabels> = {
     translateError: 'Не удалось перевести',
     searchPlaceholder: 'Поиск по тексту…',
     noMatches: 'Ничего не найдено',
+    trackAuto: 'Субтитры: авто',
+    trackRu: 'Субтитры: RU',
+    trackEn: 'Субтитры: EN',
   },
   en: {
     viewMinutes: 'By minutes',
@@ -140,6 +157,9 @@ const EXTRA_LABELS: Record<string, ExtraLabels> = {
     translateError: 'Translation failed',
     searchPlaceholder: 'Search transcript…',
     noMatches: 'No matches',
+    trackAuto: 'Track: auto',
+    trackRu: 'Track: RU',
+    trackEn: 'Track: EN',
   },
 };
 
@@ -186,12 +206,14 @@ interface InPageUi {
   phrasesBtn: HTMLButtonElement;
   langSelect: HTMLSelectElement;
   applyBtn: HTMLButtonElement;
+  trackSelect: HTMLSelectElement;
 }
 
 let ui: InPageUi | null = null;
 let currentResult: TranscriptResult | null = null;
 let currentVideoKey = '';
 let viewMode: 'minutes' | 'phrases' = 'minutes';
+let captionLangChoice: 'ru' | 'en' | 'auto' = 'auto';
 let searchQuery = '';
 let currentTimeHandler: (() => void) | null = null;
 let currentTimeVideo: HTMLVideoElement | null = null;
@@ -258,11 +280,11 @@ function createUi(labels: Labels): InPageUi {
     .fp-act:disabled { opacity: .45; cursor: default; }
     .fp-act.active { background: #2d4a7a; border-color: #4f7cc0; color: #fff; }
     .fp-tr { align-items: center; }
-    .fp-lang {
+    .fp-lang, .fp-track {
       background: #1b2130; color: #dfe7f5; border: 1px solid rgba(255,255,255,.16);
       border-radius: 7px; font-size: 12px; padding: 5px 6px; max-width: 150px;
     }
-    .fp-lang:disabled { opacity: .45; }
+    .fp-lang:disabled, .fp-track:disabled { opacity: .45; }
     .fp-status { padding: 8px 12px; font-size: 12px; color: #c9d3e6; }
     .fp-status:empty { display: none; }
     .fp-body {
@@ -318,6 +340,7 @@ function createUi(labels: Labels): InPageUi {
       <button type="button" class="fp-act fp-mode-phr"></button>
     </div>
     <div class="fp-bar fp-tr">
+      <select class="fp-track"></select>
       <select class="fp-lang" aria-label=""></select>
       <button type="button" class="fp-act fp-apply"></button>
     </div>
@@ -340,6 +363,18 @@ function createUi(labels: Labels): InPageUi {
   minutesBtn.textContent = labels.viewMinutes;
   const phrasesBtn = panel.querySelector('.fp-mode-phr') as HTMLButtonElement;
   phrasesBtn.textContent = labels.viewPhrases;
+  const trackSelect = panel.querySelector('.fp-track') as HTMLSelectElement;
+  for (const opt of [
+    { code: 'auto', label: labels.trackAuto },
+    { code: 'ru', label: labels.trackRu },
+    { code: 'en', label: labels.trackEn },
+  ]) {
+    const o = document.createElement('option');
+    o.value = opt.code;
+    o.textContent = opt.label;
+    trackSelect.appendChild(o);
+  }
+  trackSelect.disabled = true;
   const langSelect = panel.querySelector('.fp-lang') as HTMLSelectElement;
   langSelect.setAttribute('aria-label', labels.translate);
   for (const opt of TRANSLATE_LANG_OPTIONS) {
@@ -383,6 +418,7 @@ function createUi(labels: Labels): InPageUi {
     phrasesBtn,
     langSelect,
     applyBtn,
+    trackSelect,
   };
   return el;
 }
@@ -408,6 +444,7 @@ function setActionsEnabled(enabled: boolean): void {
   ui.langSelect.disabled = !controlsEnabled;
   ui.applyBtn.disabled = !controlsEnabled;
   ui.searchInput.disabled = !controlsEnabled;
+  ui.trackSelect.disabled = !controlsEnabled;
 }
 
 function updateModeButtons(): void {
@@ -538,6 +575,7 @@ function resetPanelForVideo(key: string): void {
 async function requestTranscript(
   platform: VideoPlatform,
   videoId: string,
+  opts?: { force?: boolean; captionLanguage?: 'ru' | 'en' | 'auto' },
 ): Promise<{ ok: boolean; result?: TranscriptResult; error?: string }> {
   return new Promise((resolve) => {
     try {
@@ -546,8 +584,9 @@ async function requestTranscript(
           type: 'GET_TRANSCRIPT',
           platform,
           videoId,
-          force: false,
+          force: opts?.force ?? false,
           mode: 'captions',
+          captionLanguage: opts?.captionLanguage,
         },
         (response: { ok?: boolean; result?: TranscriptResult; error?: string } | undefined) => {
           const err = chrome.runtime.lastError?.message;
@@ -741,6 +780,7 @@ function renderTranscriptBody(): void {
   }
   const lineEls: HTMLElement[] = [];
   const starts: number[] = [];
+  const canSeek = getSeekVideo() !== null;
   for (const item of visible) {
     const line = document.createElement('div');
     line.className = 'fp-line';
@@ -748,7 +788,11 @@ function renderTranscriptBody(): void {
     ts.type = 'button';
     ts.className = 'fp-ts';
     ts.textContent = item.label;
-    ts.addEventListener('click', () => seekTo(item.start));
+    if (canSeek) {
+      ts.addEventListener('click', () => seekTo(item.start));
+    } else {
+      ts.disabled = true;
+    }
     const span = document.createElement('span');
     span.className = 'fp-txt-mark';
     appendHighlighted(span, item.text, q);
@@ -757,7 +801,7 @@ function renderTranscriptBody(): void {
     lineEls.push(line);
     starts.push(item.start);
   }
-  if (!q) bindTimeHighlight(starts, lineEls);
+  if (!q && canSeek) bindTimeHighlight(starts, lineEls);
 }
 
 function renderResult(result: TranscriptResult, labels: Labels): void {
@@ -772,6 +816,7 @@ function renderResult(result: TranscriptResult, labels: Labels): void {
   ui.meta.textContent = meta;
   ui.status.textContent = '';
   ui.langSelect.value = result.translatedTo ?? '';
+  ui.trackSelect.value = captionLangChoice;
   updateModeButtons();
   renderTranscriptBody();
   setActionsEnabled(ui.body.childElementCount > 0);
@@ -920,6 +965,28 @@ function bindUi(labels: Labels): void {
     }, 180);
   });
   ui.applyBtn.addEventListener('click', () => void applyTranslation(labels));
+  ui.trackSelect.addEventListener('change', () => {
+    if (!ui) return;
+    captionLangChoice = ui.trackSelect.value as 'ru' | 'en' | 'auto';
+    if (!currentResult) return;
+    const ref = parseVideoRef(location.href);
+    const activeLabels = uiLabels;
+    if (!ref || !activeLabels) return;
+    ui.status.textContent = activeLabels.loading;
+    setActionsEnabled(false);
+    void requestTranscript(ref.platform, ref.videoId, {
+      force: true,
+      captionLanguage: captionLangChoice,
+    }).then((res) => {
+      if (!ui) return;
+      if (res.ok && res.result) {
+        renderResult(res.result, activeLabels);
+      } else {
+        ui.status.textContent = `${activeLabels.errorPrefix}: ${res.error || ''}\n${activeLabels.sttHint}`;
+        setActionsEnabled(Boolean(currentResult));
+      }
+    });
+  });
   ui.copyBtn.addEventListener('click', async () => {
     if (!ui || !currentResult) return;
     const text = formatTranscriptText(currentResult, viewMode);

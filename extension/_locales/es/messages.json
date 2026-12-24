@@ -549,6 +549,12 @@
   "optionsButtonPositionHint": {
     "message": "Arrastra el botón con el ratón — la posición se guarda al recargar la página. Cambiar esta opción la restablece."
   },
+  "resultSearchPlaceholder": {
+    "message": "Buscar en la transcripción…"
+  },
+  "resultNoMatches": {
+    "message": "Sin resultados"
+  },
   "themeToggle": {
     "message": "Cambiar tema"
   },

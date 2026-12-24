@@ -549,6 +549,12 @@
   "optionsButtonPositionHint": {
     "message": "Drag the button to move it — the position is saved across page reloads. Changing this option resets it."
   },
+  "resultSearchPlaceholder": {
+    "message": "Search transcript…"
+  },
+  "resultNoMatches": {
+    "message": "No matches"
+  },
   "themeToggle": {
     "message": "Toggle theme"
   },

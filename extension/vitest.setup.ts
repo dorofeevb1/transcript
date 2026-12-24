@@ -10,6 +10,9 @@ const ruMessages = JSON.parse(
   ),
 );
 
+const realFetch = globalThis.fetch.bind(globalThis);
+vi.stubGlobal('__realFetch', realFetch);
+
 vi.stubGlobal('chrome', {
   scripting: {
     executeScript: async ({

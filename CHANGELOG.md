@@ -14,6 +14,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Optional ExtAds banner in the popup (bundled `extads-sdk.js`, rendered into `#extension-ads-slot`); disabled by default, opt-in via Options ("Show ads"). The Firefox build neither ships nor loads the SDK.
 
 ### Changed
+- Popup transcript view now matches the in-page panel: search with highlighting, clickable timestamps (seek) and current-phrase highlight.
+- Batch panel: optional translation of all transcripts to a selected language, `.srt (zip)` export, YouTube playlist (`list=`) expansion, and batch state restored after closing/reopening the popup.
+- In-page panel: caption track selector (auto / RU / EN); on VK timestamps are non-clickable (no `<video>` to seek).
 - Donation footer in the popup now links to the real CloudTips page (RU locale); Ko-fi stays hidden until configured.
 - Removed the developer-oriented "Pro waitlist" and analytics-endpoint cards from the Options page.
 - README: license section now points to the MIT LICENSE file.

@@ -1,10 +1,12 @@
 import {
+  downloadBlobFile,
   downloadFile,
   formatResultMeta,
   formatTranscriptText,
   toSrt,
   type DisplayMode,
 } from '../shared/export';
+import { createZip } from '../shared/zip';
 import { bindFetchButton } from '@stt/popup-fetch';
 import { supportsLocalStt } from '../shared/browser-capabilities';
 import { applyI18n, initI18n, localizeError, t } from '../shared/i18n';
@@ -21,6 +23,7 @@ import type { StoredJob } from '../domain/types';
 import { getCachedTranslation, getCachedTranscript, getOptions } from '../infra/chrome/storage';
 import { getTranslateLanguages } from '../infra/translate/languages';
 import { isVideoPageUrl, parseVideoRef, platformLabel } from '../shared/url-parser';
+import { formatTime } from '../shared/segmenter';
 import type { HistoryEntry } from '../infra/storage/history.repo';
 import type { BackgroundResponse, TranscriptResult } from '../domain/types';
 import { mountPopupAds } from '../shared/ads';
@@ -39,9 +42,16 @@ interface BatchItem {
   pending?: boolean;
   result?: TranscriptResult;
   error?: string;
+  warn?: string;
 }
 let batchItems: BatchItem[] = [];
 let batchRunning = false;
+const BATCH_STATE_KEY = 'batchState';
+let popupSearchQuery = '';
+let popupSearchTimer: ReturnType<typeof setTimeout> | null = null;
+let popupLines: HTMLElement[] = [];
+let popupLineStarts: number[] = [];
+let popupTimeTimer: ReturnType<typeof setInterval> | null = null;
 
 // ───────── Theme handling ─────────
 type ThemeChoice = 'auto' | 'light' | 'dark';
@@ -161,11 +171,125 @@ function fillTranslateLanguages(): void {
   );
 }
 
+function appendHighlightedPopup(parent: HTMLElement, text: string, q: string): void {
+  if (!q) {
+    parent.textContent = text;
+    return;
+  }
+  const lower = text.toLowerCase();
+  let pos = 0;
+  while (pos < text.length) {
+    const i = lower.indexOf(q, pos);
+    if (i < 0) {
+      parent.appendChild(document.createTextNode(text.slice(pos)));
+      break;
+    }
+    if (i > pos) parent.appendChild(document.createTextNode(text.slice(pos, i)));
+    const mark = document.createElement('mark');
+    mark.textContent = text.slice(i, i + q.length);
+    parent.appendChild(mark);
+    pos = i + q.length;
+  }
+}
+
+function seekActiveTabVideo(seconds: number): void {
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tabId = tabs[0]?.id;
+    if (!tabId) return;
+    chrome.scripting
+      .executeScript({
+        target: { tabId },
+        func: (sec: number) => {
+          const v = document.querySelector('video') as HTMLVideoElement | null;
+          if (v) {
+            try {
+              v.currentTime = sec;
+              void v.play().catch(() => {});
+            } catch {
+              /* ignore */
+            }
+          }
+        },
+        args: [seconds],
+      })
+      .catch(() => {});
+  });
+}
+
+function updatePopupHighlight(t: number): void {
+  if (!popupLines.length || !popupLineStarts.length) return;
+  let idx = 0;
+  for (let i = 0; i < popupLineStarts.length; i++) {
+    if (popupLineStarts[i] <= t) idx = i;
+    else break;
+  }
+  popupLines.forEach((el, i) => el.classList.toggle('current', i === idx));
+  const out = $('output');
+  const cur = popupLines[idx];
+  if (cur && out) {
+    const br = out.getBoundingClientRect();
+    const cr = cur.getBoundingClientRect();
+    if (cr.top < br.top) out.scrollTop += cr.top - br.top - 4;
+    else if (cr.bottom > br.bottom) out.scrollTop += cr.bottom - br.bottom + 4;
+  }
+}
+
+function renderPopupBody(): void {
+  const out = $('output');
+  popupLines = [];
+  popupLineStarts = [];
+  if (!out) return;
+  out.replaceChildren();
+  if (!currentResult) return;
+  const q = popupSearchQuery.trim().toLowerCase();
+  const items =
+    getViewMode() === 'minutes'
+      ? currentResult.byMinute.map((b) => ({
+          start: b.start,
+          label: `[${formatTime(b.start)} – ${formatTime(b.end)}]`,
+          text: b.text,
+        }))
+      : currentResult.segments.map((s) => ({
+          start: s.start,
+          label: `[${formatTime(s.start)}]`,
+          text: s.text,
+        }));
+  const visible = q
+    ? items.filter((it) => it.text.toLowerCase().includes(q) || it.label.toLowerCase().includes(q))
+    : items;
+  if (q && !visible.length) {
+    const empty = document.createElement('div');
+    empty.textContent = t('resultNoMatches');
+    out.appendChild(empty);
+    return;
+  }
+  const canSeek = currentResult.platform !== 'vk';
+  for (const item of visible) {
+    const line = document.createElement('div');
+    line.className = 'out-line';
+    const ts = document.createElement('button');
+    ts.type = 'button';
+    ts.className = 'out-ts';
+    ts.textContent = item.label;
+    if (canSeek) {
+      ts.addEventListener('click', () => seekActiveTabVideo(item.start));
+    } else {
+      ts.disabled = true;
+    }
+    const span = document.createElement('span');
+    span.className = 'out-txt';
+    appendHighlightedPopup(span, item.text, q);
+    line.append(ts, span);
+    out.appendChild(line);
+    popupLines.push(line);
+    popupLineStarts.push(item.start);
+  }
+}
+
 function renderResult(result: TranscriptResult): void {
   currentResult = result;
   void trackActivateOnce();
-  const text = formatTranscriptText(result, getViewMode());
-  $('output').textContent = text;
+  renderPopupBody();
   $('result-section').classList.remove('hidden');
   $('translate-row').classList.remove('hidden');
   showSkeleton(false);
@@ -279,7 +403,8 @@ function renderBatch(): void {
         li.textContent = `… ${item.url}`;
       } else if (item.ok && item.result) {
         li.className = 'batch-ok';
-        li.textContent = `✓ ${item.result.title?.trim() || item.url} (${item.result.language || '—'}, ${Math.max(1, Math.ceil(item.result.durationSec / 60))} мин)`;
+        const warn = item.warn ? ` — ${item.warn}` : '';
+        li.textContent = `✓ ${item.result.title?.trim() || item.url} (${item.result.language || '—'}, ${Math.max(1, Math.ceil(item.result.durationSec / 60))} мин)${warn}`;
       } else {
         li.className = 'batch-err';
         li.textContent = `✗ ${item.url} — ${item.error || t('errUnknown')}`;
@@ -292,12 +417,78 @@ function renderBatch(): void {
     status.textContent = `${t('batchDone')}: ${okCount}/${batchItems.length}`;
   }
   const hasOk = batchItems.some((i) => i.ok && i.result);
-  for (const id of ['btn-batch-md', 'btn-batch-txt', 'btn-batch-json']) {
+  for (const id of ['btn-batch-md', 'btn-batch-txt', 'btn-batch-json', 'btn-batch-srt']) {
     const btn = document.getElementById(id) as HTMLButtonElement | null;
     if (btn) btn.disabled = !hasOk || batchRunning;
   }
   const runBtn = document.getElementById('btn-batch') as HTMLButtonElement | null;
   if (runBtn) runBtn.disabled = batchRunning;
+  const langSel = document.getElementById('batch-lang') as HTMLSelectElement | null;
+  if (langSel) langSel.disabled = batchRunning;
+}
+
+function fillBatchLang(): void {
+  const sel = document.getElementById('batch-lang') as HTMLSelectElement | null;
+  if (!sel) return;
+  const current = sel.value;
+  sel.replaceChildren(
+    ...getTranslateLanguages().map((l) => {
+      const o = document.createElement('option');
+      o.value = l.code;
+      o.textContent = l.code === '' ? t('langOriginal') : l.label;
+      return o;
+    }),
+  );
+  if (current) sel.value = current;
+}
+
+function isYoutubePlaylistUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, '');
+    if (host !== 'youtube.com' && !host.endsWith('.youtube.com')) return false;
+    return u.pathname.includes('/playlist') || (Boolean(u.searchParams.get('list')) && !u.searchParams.get('v'));
+  } catch {
+    return false;
+  }
+}
+
+async function saveBatchState(): Promise<void> {
+  try {
+    const input = (document.getElementById('batch-input') as HTMLTextAreaElement | null)?.value ?? '';
+    const lang = (document.getElementById('batch-lang') as HTMLSelectElement | null)?.value ?? '';
+    await chrome.storage.local.set({
+      [BATCH_STATE_KEY]: {
+        input,
+        lang,
+        items: batchItems.map((i) => ({ ...i, pending: false })),
+      },
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+async function loadBatchState(): Promise<void> {
+  try {
+    const got = await chrome.storage.local.get(BATCH_STATE_KEY);
+    const st = got?.[BATCH_STATE_KEY] as
+      | { input?: string; lang?: string; items?: BatchItem[] }
+      | undefined;
+    if (!st) return;
+    const inputEl = document.getElementById('batch-input') as HTMLTextAreaElement | null;
+    if (inputEl && typeof st.input === 'string') inputEl.value = st.input;
+    const langSel = document.getElementById('batch-lang') as HTMLSelectElement | null;
+    if (langSel && typeof st.lang === 'string') langSel.value = st.lang;
+    if (Array.isArray(st.items)) {
+      batchItems = st.items.map((i) =>
+        i.pending ? { ...i, pending: false, ok: false, error: t('errCancelled') } : i,
+      );
+      renderBatch();
+    }
+  } catch {
+    /* ignore */
+  }
 }
 
 async function runBatch(): Promise<void> {
@@ -312,12 +503,45 @@ async function runBatch(): Promise<void> {
     if (status) status.textContent = t('batchEmpty');
     return;
   }
+  const targetLang = (document.getElementById('batch-lang') as HTMLSelectElement | null)?.value ?? '';
   batchRunning = true;
-  batchItems = urls.map((url) => ({ url, ok: false, pending: true }));
+  const resolved: BatchItem[] = [];
+  for (const line of urls) {
+    if (isYoutubePlaylistUrl(line)) {
+      if (status) status.textContent = `${t('batchRun')}: ${line}`;
+      try {
+        const exp = await sendRuntimeMessage<BackgroundResponse>(
+          { type: 'EXPAND_PLAYLIST', url: line },
+          60_000,
+        );
+        if (exp?.ok && exp.urls?.length) {
+          for (const u of exp.urls) resolved.push({ url: u, ok: false, pending: true });
+        } else {
+          resolved.push({ url: line, ok: false, error: exp?.error ?? t('errUnknown') });
+        }
+      } catch (e) {
+        resolved.push({
+          url: line,
+          ok: false,
+          error: e instanceof Error ? e.message : String(e),
+        });
+      }
+    } else {
+      resolved.push({ url: line, ok: false, pending: true });
+    }
+  }
+  batchItems = resolved;
   renderBatch();
+  void saveBatchState();
   let done = 0;
   for (let i = 0; i < batchItems.length; i++) {
     const item = batchItems[i];
+    if (!item.pending) {
+      done++;
+      if (status) status.textContent = `${t('batchDone')}: ${done}/${batchItems.length}`;
+      renderBatch();
+      continue;
+    }
     try {
       const res = await sendRuntimeMessage<BackgroundResponse>(
         { type: 'FETCH_URL_TRANSCRIPT', url: item.url },
@@ -326,6 +550,24 @@ async function runBatch(): Promise<void> {
       if (res?.ok && res.result) {
         item.ok = true;
         item.result = res.result;
+        if (targetLang) {
+          if (status) {
+            status.textContent = `${t('batchDone')}: ${done}/${batchItems.length} · ${t('progressTranslating')}`;
+          }
+          try {
+            const tr = await sendRuntimeMessage<BackgroundResponse>(
+              { type: 'TRANSLATE', result: item.result, targetLang },
+              300_000,
+            );
+            if (tr?.ok && tr.result) {
+              item.result = tr.result;
+            } else {
+              item.warn = tr?.error ?? t('errTranslateFailed');
+            }
+          } catch (e) {
+            item.warn = e instanceof Error ? e.message : String(e);
+          }
+        }
       } else {
         item.ok = false;
         item.error = res?.error ?? t('errUnknown');
@@ -338,9 +580,11 @@ async function runBatch(): Promise<void> {
     done++;
     if (status) status.textContent = `${t('batchDone')}: ${done}/${batchItems.length}`;
     renderBatch();
+    void saveBatchState();
   }
   batchRunning = false;
   renderBatch();
+  void saveBatchState();
 }
 
 function batchOkItems(): Array<{ item: BatchItem; result: TranscriptResult }> {
@@ -349,11 +593,23 @@ function batchOkItems(): Array<{ item: BatchItem; result: TranscriptResult }> {
     .map((item) => ({ item, result: item.result }));
 }
 
-function exportBatch(kind: 'md' | 'txt' | 'json'): void {
+function exportBatch(kind: 'md' | 'txt' | 'json' | 'srtzip'): void {
   const ok = batchOkItems();
   if (!ok.length) return;
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-  if (kind === 'md') {
+  if (kind === 'srtzip') {
+    const used = new Set<string>();
+    const entries = ok.map(({ result }, idx) => {
+      const raw = (result.title?.trim() || result.videoId || `video-${idx + 1}`)
+        .replace(/[\\/:*?"<>|]+/g, '_')
+        .slice(0, 80) || `video-${idx + 1}`;
+      let name = `${raw}.srt`;
+      if (used.has(name)) name = `${raw}-${idx + 1}.srt`;
+      used.add(name);
+      return { name, data: toSrt(result.segments) };
+    });
+    downloadBlobFile(`transcripts-${stamp}.srt.zip`, createZip(entries));
+  } else if (kind === 'md') {
     const md = ok
       .map(
         ({ item, result }) =>
@@ -760,8 +1016,17 @@ updateSttHint();
 
 document.querySelectorAll('input[name="view-mode"]').forEach((el) => {
   el.addEventListener('change', () => {
-    if (currentResult) renderResult(currentResult);
+    if (currentResult) renderPopupBody();
   });
+});
+
+const popupSearchEl = document.getElementById('result-search') as HTMLInputElement | null;
+popupSearchEl?.addEventListener('input', () => {
+  popupSearchQuery = popupSearchEl.value;
+  if (popupSearchTimer) clearTimeout(popupSearchTimer);
+  popupSearchTimer = setTimeout(() => {
+    if (currentResult) renderPopupBody();
+  }, 180);
 });
 
 bindFetchButton({
@@ -817,6 +1082,9 @@ document.getElementById('btn-batch')?.addEventListener('click', () => void runBa
 document.getElementById('btn-batch-md')?.addEventListener('click', () => exportBatch('md'));
 document.getElementById('btn-batch-txt')?.addEventListener('click', () => exportBatch('txt'));
 document.getElementById('btn-batch-json')?.addEventListener('click', () => exportBatch('json'));
+document.getElementById('btn-batch-srt')?.addEventListener('click', () => exportBatch('srtzip'));
+document.getElementById('batch-input')?.addEventListener('input', () => void saveBatchState());
+document.getElementById('batch-lang')?.addEventListener('change', () => void saveBatchState());
 
 const themeBtn = document.getElementById('btn-theme');
 if (themeBtn) themeBtn.addEventListener('click', () => void cycleTheme());
@@ -844,8 +1112,31 @@ void (async () => {
   applyI18n();
   applyBrowserUiLimits();
   fillTranslateLanguages();
+  fillBatchLang();
   void renderHistoryList();
+  void loadBatchState();
   void restoreSession();
+  if (popupTimeTimer) clearInterval(popupTimeTimer);
+  popupTimeTimer = setInterval(() => {
+    if (!currentResult || document.hidden) return;
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tabId = tabs[0]?.id;
+      if (!tabId) return;
+      chrome.scripting
+        .executeScript({
+          target: { tabId },
+          func: () => {
+            const v = document.querySelector('video') as HTMLVideoElement | null;
+            return v ? v.currentTime : null;
+          },
+        })
+        .then((res) => {
+          const cur = res?.[0]?.result;
+          if (typeof cur === 'number') updatePopupHighlight(cur);
+        })
+        .catch(() => {});
+    });
+  }, 800);
   void trackInstallOnce();
   void mountPopupAds();
   const donationHost = document.getElementById('donation-host');
