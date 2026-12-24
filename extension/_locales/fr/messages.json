@@ -513,6 +513,42 @@
   "sttGenericTitle": {
     "message": "Transcription audio"
   },
+  "batchTitle": {
+    "message": "Traitement par lots"
+  },
+  "batchHint": {
+    "message": "Collez des liens vidéo, un par ligne (YouTube, Rutube, VK, Vimeo)"
+  },
+  "batchRun": {
+    "message": "Traiter"
+  },
+  "batchDone": {
+    "message": "Terminé"
+  },
+  "batchEmpty": {
+    "message": "Collez au moins un lien"
+  },
+  "optionsButtonPosition": {
+    "message": "Position du bouton « Transcription » sur la page"
+  },
+  "optPosNearPlayer": {
+    "message": "Près du lecteur"
+  },
+  "optPosTopLeft": {
+    "message": "En haut à gauche"
+  },
+  "optPosTopRight": {
+    "message": "En haut à droite"
+  },
+  "optPosBottomLeft": {
+    "message": "En bas à gauche"
+  },
+  "optPosBottomRight": {
+    "message": "En bas à droite"
+  },
+  "optionsButtonPositionHint": {
+    "message": "Le bouton se déplace à la souris — sa position est conservée après rechargement. Cette option la réinitialise."
+  },
   "themeToggle": {
     "message": "Changer de thème"
   },

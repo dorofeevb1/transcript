@@ -513,6 +513,42 @@
   "sttGenericTitle": {
     "message": "Transcripción de audio"
   },
+  "batchTitle": {
+    "message": "Procesamiento por lotes"
+  },
+  "batchHint": {
+    "message": "Pega enlaces de video, uno por línea (YouTube, Rutube, VK, Vimeo)"
+  },
+  "batchRun": {
+    "message": "Procesar"
+  },
+  "batchDone": {
+    "message": "Listo"
+  },
+  "batchEmpty": {
+    "message": "Pega al menos un enlace"
+  },
+  "optionsButtonPosition": {
+    "message": "Posición del botón «Transcripción» en la página"
+  },
+  "optPosNearPlayer": {
+    "message": "Junto al reproductor"
+  },
+  "optPosTopLeft": {
+    "message": "Arriba a la izquierda"
+  },
+  "optPosTopRight": {
+    "message": "Arriba a la derecha"
+  },
+  "optPosBottomLeft": {
+    "message": "Abajo a la izquierda"
+  },
+  "optPosBottomRight": {
+    "message": "Abajo a la derecha"
+  },
+  "optionsButtonPositionHint": {
+    "message": "Arrastra el botón con el ratón — la posición se guarda al recargar la página. Cambiar esta opción la restablece."
+  },
   "themeToggle": {
     "message": "Cambiar tema"
   },

@@ -11,7 +11,8 @@
 import { parseVideoRef } from '../shared/url-parser';
 import { downloadFile, formatTranscriptText, toSrt } from '../shared/export';
 import { formatTime } from '../shared/segmenter';
-import type { TranscriptResult, VideoPlatform } from '../domain/types';
+import { getOptions } from '../infra/chrome/storage';
+import type { ExtensionOptions, TranscriptResult, VideoPlatform } from '../domain/types';
 
 const HOST_ID = 'video-transcript-inpage-root';
 
@@ -197,6 +198,21 @@ let currentTimeVideo: HTMLVideoElement | null = null;
 let uiLabels: Labels | null = null;
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 let translating = false;
+
+type ButtonPosMode = NonNullable<ExtensionOptions['inPageButtonPosition']>;
+const BUTTON_POS_KEY = 'inPageButtonPositionSaved';
+let buttonPosMode: ButtonPosMode = 'nearPlayer';
+let customButtonPos: { left: number; top: number } | null = null;
+let draggingButton = false;
+let suppressButtonClick = false;
+let dragState: {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  left: number;
+  top: number;
+  moved: boolean;
+} | null = null;
 let progressTimer: ReturnType<typeof setInterval> | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -214,9 +230,10 @@ function createUi(labels: Labels): InPageUi {
       position: fixed; z-index: 2147483646; display: inline-flex; align-items: center; gap: 6px;
       height: 32px; padding: 0 12px; border: 1px solid rgba(255,255,255,.18); border-radius: 8px;
       background: rgba(17, 20, 28, .88); color: #fff; font-size: 13px; font-weight: 600;
-      cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.35); backdrop-filter: blur(6px);
-      transition: background .15s ease, opacity .15s ease; user-select: none;
+      cursor: grab; box-shadow: 0 4px 16px rgba(0,0,0,.35); backdrop-filter: blur(6px);
+      transition: background .15s ease, opacity .15s ease; user-select: none; touch-action: none;
     }
+    .fp-btn:active { cursor: grabbing; }
     .fp-btn:hover { background: rgba(34, 40, 56, .96); }
     .fp-btn[hidden] { display: none; }
     .fp-btn svg { width: 15px; height: 15px; flex: 0 0 auto; }
@@ -421,11 +438,68 @@ function getPlayerEl(): HTMLElement | null {
   return best;
 }
 
-function positionButton(): void {
+function clampButtonPos(left: number, top: number, w: number, h: number): { left: number; top: number } {
+  return {
+    left: Math.min(Math.max(4, left), Math.max(4, window.innerWidth - w - 4)),
+    top: Math.min(Math.max(4, top), Math.max(4, window.innerHeight - h - 4)),
+  };
+}
+
+function applyButtonPos(left: number, top: number, w: number, h: number): void {
   if (!ui) return;
+  const pos = clampButtonPos(left, top, w, h);
+  ui.button.style.left = `${Math.round(pos.left)}px`;
+  ui.button.style.top = `${Math.round(pos.top)}px`;
+}
+
+async function loadButtonPrefs(): Promise<void> {
+  try {
+    const opts = await getOptions();
+    buttonPosMode = opts.inPageButtonPosition ?? 'nearPlayer';
+  } catch {
+    buttonPosMode = 'nearPlayer';
+  }
+  try {
+    const got = await chrome.storage.local.get(BUTTON_POS_KEY);
+    const p = got?.[BUTTON_POS_KEY] as { left?: unknown; top?: unknown } | undefined;
+    if (p && typeof p.left === 'number' && typeof p.top === 'number') {
+      customButtonPos = { left: p.left, top: p.top };
+    }
+  } catch {
+    /* ignore */
+  }
+  positionButton();
+}
+
+function positionButton(): void {
+  if (!ui || draggingButton) return;
   const ref = parseVideoRef(location.href);
-  const player = document.fullscreenElement ? null : getPlayerEl();
-  if (!ref || !player || document.fullscreenElement) {
+  if (!ref || document.fullscreenElement) {
+    ui.button.hidden = true;
+    return;
+  }
+  const btnW = ui.button.offsetWidth || 128;
+  const btnH = ui.button.offsetHeight || 32;
+
+  // Saved drag position has priority over the default mode.
+  if (customButtonPos) {
+    ui.button.hidden = false;
+    applyButtonPos(customButtonPos.left, customButtonPos.top, btnW, btnH);
+    return;
+  }
+
+  if (buttonPosMode !== 'nearPlayer') {
+    ui.button.hidden = false;
+    const margin = 12;
+    if (buttonPosMode === 'topLeft') applyButtonPos(margin, margin, btnW, btnH);
+    else if (buttonPosMode === 'topRight') applyButtonPos(window.innerWidth - btnW - margin, margin, btnW, btnH);
+    else if (buttonPosMode === 'bottomLeft') applyButtonPos(margin, window.innerHeight - btnH - margin, btnW, btnH);
+    else applyButtonPos(window.innerWidth - btnW - margin, window.innerHeight - btnH - margin, btnW, btnH);
+    return;
+  }
+
+  const player = getPlayerEl();
+  if (!player) {
     ui.button.hidden = true;
     return;
   }
@@ -437,12 +511,9 @@ function positionButton(): void {
     return;
   }
   ui.button.hidden = false;
-  const btnW = ui.button.offsetWidth || 120;
-  const btnH = ui.button.offsetHeight || 32;
-  const left = Math.min(Math.max(8, r.right - btnW - 10), window.innerWidth - btnW - 8);
-  const top = Math.min(Math.max(8, visibleTop + 10), window.innerHeight - btnH - 8);
-  ui.button.style.left = `${Math.round(left)}px`;
-  ui.button.style.top = `${Math.round(top)}px`;
+  const left = r.right - btnW - 10;
+  const top = visibleTop + 10;
+  applyButtonPos(left, top, btnW, btnH);
 }
 
 function resetPanelForVideo(key: string): void {
@@ -737,7 +808,86 @@ async function handleClick(labels: Labels): Promise<void> {
 
 function bindUi(labels: Labels): void {
   if (!ui) return;
-  ui.button.addEventListener('click', () => void handleClick(labels));
+  const btn = ui.button;
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const r = btn.getBoundingClientRect();
+    dragState = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      left: r.left,
+      top: r.top,
+      moved: false,
+    };
+    try {
+      btn.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  });
+  btn.addEventListener('pointermove', (e) => {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    if (!dragState.moved && Math.hypot(dx, dy) > 4) {
+      dragState.moved = true;
+      draggingButton = true;
+    }
+    if (!dragState.moved) return;
+    draggingButton = true;
+    const w = btn.offsetWidth || 128;
+    const h = btn.offsetHeight || 32;
+    applyButtonPos(dragState.left + dx, dragState.top + dy, w, h);
+    e.preventDefault();
+  });
+  const finishDrag = (e: PointerEvent): void => {
+    if (!dragState) return;
+    const moved = dragState.moved;
+    try {
+      btn.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    dragState = null;
+    draggingButton = false;
+    if (moved) {
+      suppressButtonClick = true;
+      const r = btn.getBoundingClientRect();
+      const w = btn.offsetWidth || 128;
+      const h = btn.offsetHeight || 32;
+      const pos = clampButtonPos(r.left, r.top, w, h);
+      customButtonPos = pos;
+      try {
+        void chrome.storage.local.set({ [BUTTON_POS_KEY]: pos });
+      } catch {
+        /* ignore */
+      }
+      setTimeout(() => {
+        suppressButtonClick = false;
+      }, 80);
+    }
+  };
+  btn.addEventListener('pointerup', finishDrag);
+  btn.addEventListener('pointercancel', (e) => {
+    if (!dragState) return;
+    try {
+      btn.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    dragState = null;
+    draggingButton = false;
+  });
+  btn.addEventListener('click', (e) => {
+    if (suppressButtonClick) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressButtonClick = false;
+      return;
+    }
+    void handleClick(labels);
+  });
   ui.closeBtn.addEventListener('click', () => {
     if (ui) ui.panel.hidden = true;
   });
@@ -810,6 +960,25 @@ function init(): void {
   ui = createUi(labels);
   bindUi(labels);
   updateModeButtons();
+  void loadButtonPrefs();
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (!changes.options) return;
+    const oldPos = (changes.options.oldValue as { inPageButtonPosition?: ButtonPosMode } | undefined)
+      ?.inPageButtonPosition;
+    const newPos = (changes.options.newValue as { inPageButtonPosition?: ButtonPosMode } | undefined)
+      ?.inPageButtonPosition;
+    if (newPos && newPos !== oldPos) {
+      buttonPosMode = newPos;
+      customButtonPos = null;
+      try {
+        void chrome.storage.local.remove(BUTTON_POS_KEY);
+      } catch {
+        /* ignore */
+      }
+      positionButton();
+    }
+  });
 
   const sync = (): void => {
     const ref = parseVideoRef(location.href);

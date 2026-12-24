@@ -513,6 +513,42 @@
   "sttGenericTitle": {
     "message": "Розпізнавання звуку"
   },
+  "batchTitle": {
+    "message": "Пакетна обробка"
+  },
+  "batchHint": {
+    "message": "Вставте посилання на відео по одному на рядок (YouTube, Rutube, VK, Vimeo)"
+  },
+  "batchRun": {
+    "message": "Обробити"
+  },
+  "batchDone": {
+    "message": "Готово"
+  },
+  "batchEmpty": {
+    "message": "Вставте хоча б одне посилання"
+  },
+  "optionsButtonPosition": {
+    "message": "Положення кнопки «Стенограма» на сторінці"
+  },
+  "optPosNearPlayer": {
+    "message": "Біля плеєра"
+  },
+  "optPosTopLeft": {
+    "message": "Зверху ліворуч"
+  },
+  "optPosTopRight": {
+    "message": "Зверху праворуч"
+  },
+  "optPosBottomLeft": {
+    "message": "Знизу ліворуч"
+  },
+  "optPosBottomRight": {
+    "message": "Знизу праворуч"
+  },
+  "optionsButtonPositionHint": {
+    "message": "Кнопку можна перетягнути мишею — позиція збережеться після перезавантаження. Зміна цього параметра скине її."
+  },
   "themeToggle": {
     "message": "Змінити тему"
   },

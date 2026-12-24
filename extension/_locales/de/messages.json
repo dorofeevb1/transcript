@@ -513,6 +513,42 @@
   "sttGenericTitle": {
     "message": "Audio-Transkription"
   },
+  "batchTitle": {
+    "message": "Stapelverarbeitung"
+  },
+  "batchHint": {
+    "message": "Video-Links einfügen, einen pro Zeile (YouTube, Rutube, VK, Vimeo)"
+  },
+  "batchRun": {
+    "message": "Verarbeiten"
+  },
+  "batchDone": {
+    "message": "Fertig"
+  },
+  "batchEmpty": {
+    "message": "Mindestens einen Link einfügen"
+  },
+  "optionsButtonPosition": {
+    "message": "Position der «Transkript»-Schaltfläche auf der Seite"
+  },
+  "optPosNearPlayer": {
+    "message": "Neben dem Player"
+  },
+  "optPosTopLeft": {
+    "message": "Oben links"
+  },
+  "optPosTopRight": {
+    "message": "Oben rechts"
+  },
+  "optPosBottomLeft": {
+    "message": "Unten links"
+  },
+  "optPosBottomRight": {
+    "message": "Unten rechts"
+  },
+  "optionsButtonPositionHint": {
+    "message": "Die Schaltfläche lässt sich per Maus ziehen — die Position bleibt nach dem Neuladen erhalten. Diese Option setzt sie zurück."
+  },
   "themeToggle": {
     "message": "Design wechseln"
   },

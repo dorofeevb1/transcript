@@ -33,6 +33,16 @@ let currentResult: TranscriptResult | null = null;
 let progressTimer: ReturnType<typeof setInterval> | null = null;
 let waitingForJob = false;
 
+interface BatchItem {
+  url: string;
+  ok: boolean;
+  pending?: boolean;
+  result?: TranscriptResult;
+  error?: string;
+}
+let batchItems: BatchItem[] = [];
+let batchRunning = false;
+
 // ───────── Theme handling ─────────
 type ThemeChoice = 'auto' | 'light' | 'dark';
 const THEME_KEY = 'uiTheme';
@@ -256,6 +266,126 @@ function confirmInPopup(
     dialog.classList.remove('hidden');
     cancelBtn.focus();
   });
+}
+
+function renderBatch(): void {
+  const list = document.getElementById('batch-list');
+  const status = document.getElementById('batch-status');
+  if (list) {
+    list.replaceChildren();
+    for (const item of batchItems) {
+      const li = document.createElement('li');
+      if (item.pending) {
+        li.textContent = `… ${item.url}`;
+      } else if (item.ok && item.result) {
+        li.className = 'batch-ok';
+        li.textContent = `✓ ${item.result.title?.trim() || item.url} (${item.result.language || '—'}, ${Math.max(1, Math.ceil(item.result.durationSec / 60))} мин)`;
+      } else {
+        li.className = 'batch-err';
+        li.textContent = `✗ ${item.url} — ${item.error || t('errUnknown')}`;
+      }
+      list.appendChild(li);
+    }
+  }
+  if (status && !batchRunning && batchItems.length) {
+    const okCount = batchItems.filter((i) => i.ok).length;
+    status.textContent = `${t('batchDone')}: ${okCount}/${batchItems.length}`;
+  }
+  const hasOk = batchItems.some((i) => i.ok && i.result);
+  for (const id of ['btn-batch-md', 'btn-batch-txt', 'btn-batch-json']) {
+    const btn = document.getElementById(id) as HTMLButtonElement | null;
+    if (btn) btn.disabled = !hasOk || batchRunning;
+  }
+  const runBtn = document.getElementById('btn-batch') as HTMLButtonElement | null;
+  if (runBtn) runBtn.disabled = batchRunning;
+}
+
+async function runBatch(): Promise<void> {
+  if (batchRunning) return;
+  const input = (document.getElementById('batch-input') as HTMLTextAreaElement | null)?.value ?? '';
+  const urls = input
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const status = document.getElementById('batch-status');
+  if (!urls.length) {
+    if (status) status.textContent = t('batchEmpty');
+    return;
+  }
+  batchRunning = true;
+  batchItems = urls.map((url) => ({ url, ok: false, pending: true }));
+  renderBatch();
+  let done = 0;
+  for (let i = 0; i < batchItems.length; i++) {
+    const item = batchItems[i];
+    try {
+      const res = await sendRuntimeMessage<BackgroundResponse>(
+        { type: 'FETCH_URL_TRANSCRIPT', url: item.url },
+        90_000,
+      );
+      if (res?.ok && res.result) {
+        item.ok = true;
+        item.result = res.result;
+      } else {
+        item.ok = false;
+        item.error = res?.error ?? t('errUnknown');
+      }
+    } catch (e) {
+      item.ok = false;
+      item.error = e instanceof Error ? e.message : String(e);
+    }
+    item.pending = false;
+    done++;
+    if (status) status.textContent = `${t('batchDone')}: ${done}/${batchItems.length}`;
+    renderBatch();
+  }
+  batchRunning = false;
+  renderBatch();
+}
+
+function batchOkItems(): Array<{ item: BatchItem; result: TranscriptResult }> {
+  return batchItems
+    .filter((i): i is BatchItem & { result: TranscriptResult } => Boolean(i.ok && i.result))
+    .map((item) => ({ item, result: item.result }));
+}
+
+function exportBatch(kind: 'md' | 'txt' | 'json'): void {
+  const ok = batchOkItems();
+  if (!ok.length) return;
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  if (kind === 'md') {
+    const md = ok
+      .map(
+        ({ item, result }) =>
+          `# ${result.title?.trim() || result.videoId}\n\n${item.url}\n\n${formatTranscriptText(result, 'minutes')}`,
+      )
+      .join('\n\n---\n\n');
+    downloadFile(`transcripts-${stamp}.md`, md, 'text/markdown;charset=utf-8');
+  } else if (kind === 'txt') {
+    const txt = ok
+      .map(
+        ({ item, result }) =>
+          `=== ${result.title?.trim() || result.videoId} ===\n${item.url}\n\n${formatTranscriptText(result, 'minutes')}`,
+      )
+      .join('\n\n');
+    downloadFile(`transcripts-${stamp}.txt`, txt, 'text/plain;charset=utf-8');
+  } else {
+    const json = JSON.stringify(
+      ok.map(({ item, result }) => ({
+        url: item.url,
+        platform: result.platform,
+        videoId: result.videoId,
+        title: result.title,
+        language: result.language,
+        durationSec: result.durationSec,
+        text: formatTranscriptText(result, 'minutes'),
+        result,
+      })),
+      null,
+      2,
+    );
+    downloadFile(`transcripts-${stamp}.json`, json, 'application/json;charset=utf-8');
+  }
 }
 
 async function clearHistory(): Promise<void> {
@@ -683,6 +813,10 @@ $('btn-json').addEventListener('click', () => {
 $('btn-translate').addEventListener('click', () => void applyTranslation());
 $('translate-lang').addEventListener('change', () => void applyTranslation());
 $('btn-clear-history').addEventListener('click', () => void clearHistory());
+document.getElementById('btn-batch')?.addEventListener('click', () => void runBatch());
+document.getElementById('btn-batch-md')?.addEventListener('click', () => exportBatch('md'));
+document.getElementById('btn-batch-txt')?.addEventListener('click', () => exportBatch('txt'));
+document.getElementById('btn-batch-json')?.addEventListener('click', () => exportBatch('json'));
 
 const themeBtn = document.getElementById('btn-theme');
 if (themeBtn) themeBtn.addEventListener('click', () => void cycleTheme());

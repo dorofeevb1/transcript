@@ -513,6 +513,42 @@
   "sttGenericTitle": {
     "message": "Распознавание звука"
   },
+  "batchTitle": {
+    "message": "Пакетная обработка"
+  },
+  "batchHint": {
+    "message": "Вставьте ссылки на видео по одной на строку (YouTube, Rutube, VK, Vimeo)"
+  },
+  "batchRun": {
+    "message": "Обработать"
+  },
+  "batchDone": {
+    "message": "Готово"
+  },
+  "batchEmpty": {
+    "message": "Вставьте хотя бы одну ссылку"
+  },
+  "optionsButtonPosition": {
+    "message": "Положение кнопки «Стенограмма» на странице"
+  },
+  "optPosNearPlayer": {
+    "message": "Рядом с плеером"
+  },
+  "optPosTopLeft": {
+    "message": "Сверху слева"
+  },
+  "optPosTopRight": {
+    "message": "Сверху справа"
+  },
+  "optPosBottomLeft": {
+    "message": "Снизу слева"
+  },
+  "optPosBottomRight": {
+    "message": "Снизу справа"
+  },
+  "optionsButtonPositionHint": {
+    "message": "Кнопку можно перетащить мышью — позиция сохранится после перезагрузки страницы. Смена этого параметра сбросит её."
+  },
   "themeToggle": {
     "message": "Сменить тему"
   },

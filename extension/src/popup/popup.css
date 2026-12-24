@@ -381,5 +381,30 @@ body::-webkit-scrollbar-thumb {
 
 /* ExtAds banner slot: spacing only, the SDK renders the block itself */
 #extension-ads-slot { margin: 8px 0; }
+.batch-input {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #c9d2e0);
+  background: transparent;
+  color: inherit;
+}
+.batch-actions { margin-top: 8px; flex-wrap: wrap; }
+.batch-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  max-height: 140px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.batch-list:empty { display: none; }
+.batch-list .batch-ok { color: #1b7f4b; }
+.batch-list .batch-err { color: #b42318; }
 #extension-ads-slot:empty { display: none; }
 #ext-ads-banner-container { margin: 8px 0; }

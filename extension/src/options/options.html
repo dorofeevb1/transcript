@@ -136,6 +136,25 @@
             <span data-i18n="optionsShowAds">Показывать рекламу</span>
           </label>
           <p class="hint" data-i18n="optionsShowAdsHint">Небольшой рекламный блок от ExtAds в popup. Можно отключить в любой момент.</p>
+          <div class="field" style="margin-top: var(--space-3)">
+            <label class="field-label" for="inPageButtonPosition">
+              <span data-i18n="optionsButtonPosition">Положение кнопки «Стенограмма» на странице</span>
+            </label>
+            <select id="inPageButtonPosition">
+              <option value="nearPlayer" data-i18n="optPosNearPlayer">Рядом с плеером</option>
+              <option value="topLeft" data-i18n="optPosTopLeft">Сверху слева</option>
+              <option value="topRight" data-i18n="optPosTopRight">Сверху справа</option>
+              <option value="bottomLeft" data-i18n="optPosBottomLeft">Снизу слева</option>
+              <option value="bottomRight" data-i18n="optPosBottomRight">Снизу справа</option>
+            </select>
+            <span class="save-indicator" data-for="inPageButtonPosition" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span data-i18n="optFieldSaved">Saved</span>
+            </span>
+          </div>
+          <p class="hint" data-i18n="optionsButtonPositionHint">
+            Кнопку можно перетащить мышью — позиция сохранится после перезагрузки страницы. Смена этого параметра сбросит её.
+          </p>
         </section>
       </main>
     </div>

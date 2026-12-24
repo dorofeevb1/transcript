@@ -10,7 +10,7 @@ export interface MinuteBlock {
   text: string;
 }
 
-export type VideoPlatform = 'youtube' | 'rutube' | 'vk' | 'web';
+export type VideoPlatform = 'youtube' | 'rutube' | 'vk' | 'vimeo' | 'web';
 
 export interface TranscriptResult {
   platform?: VideoPlatform;
@@ -54,6 +54,8 @@ export interface ExtensionOptions {
   serverUrl: string;
   /** Показывать рекламный блок ExtAds в popup (по умолчанию выключен; включается в настройках). */
   showAds?: boolean;
+  /** Позиция in-page кнопки «Стенограмма»: рядом с плеером или в углу экрана. */
+  inPageButtonPosition?: 'nearPlayer' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
   /** Язык кнопок и подписей расширения; auto — из языка системы/браузера. */
   uiLocale?: 'auto' | 'ru' | 'en' | 'uk' | 'de' | 'es' | 'fr';
   captionLanguage: 'ru' | 'en' | 'auto';
@@ -67,6 +69,7 @@ export interface ExtensionOptions {
 export const DEFAULT_OPTIONS: ExtensionOptions = {
   serverUrl: 'http://127.0.0.1:8765',
   showAds: false,
+  inPageButtonPosition: 'nearPlayer',
   uiLocale: 'auto',
   captionLanguage: 'auto',
   blockSizeSec: 60,
@@ -86,6 +89,7 @@ export type MessageType =
       streamId?: string;
     }
   | { type: 'TRANSLATE'; result: TranscriptResult; targetLang: string }
+  | { type: 'FETCH_URL_TRANSCRIPT'; url: string }
   | { type: 'CANCEL_STT' }
   | { type: 'GET_PROGRESS' }
   | { type: 'SW_PING' }

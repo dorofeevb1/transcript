@@ -25,6 +25,9 @@
     "https://*.vkuser.net/*",
     "https://*.mycdn.me/*",
     "https://translate.googleapis.com/*",
+    "https://vimeo.com/*",
+    "https://player.vimeo.com/*",
+    "https://captions.vimeo.com/*",
     "https://config.ext-ads.com/*",
     "https://events.ext-ads.com/*",
     "http://127.0.0.1:8765/*",
@@ -87,7 +90,9 @@
         "https://*.rutube.ru/*",
         "https://vk.com/*",
         "https://*.vk.com/*",
-        "https://vkvideo.ru/*"
+        "https://vkvideo.ru/*",
+        "https://vimeo.com/*",
+        "https://player.vimeo.com/*"
       ],
       "js": ["src/content/transcript-button.ts"],
       "run_at": "document_idle"
@@ -106,6 +111,6 @@
     }
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'self'; form-action 'self'; connect-src 'self' https://www.youtube.com https://youtube.com https://*.youtube.com https://youtu.be https://rutube.ru https://*.rutube.ru https://*.rtbcdn.ru https://vk.com https://*.vk.com https://vkvideo.ru https://*.okcdn.ru https://*.vkuser.net https://*.mycdn.me https://translate.googleapis.com https://config.ext-ads.com https://events.ext-ads.com http://127.0.0.1:8765 http://localhost:8765; img-src 'self' data: https://banners.ext-ads.com https://img2.ext-ads.com;"
+    "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'self'; form-action 'self'; connect-src 'self' https://www.youtube.com https://youtube.com https://*.youtube.com https://youtu.be https://rutube.ru https://*.rutube.ru https://*.rtbcdn.ru https://vk.com https://*.vk.com https://vkvideo.ru https://*.okcdn.ru https://*.vkuser.net https://*.mycdn.me https://vimeo.com https://*.vimeo.com https://player.vimeo.com https://captions.vimeo.com https://translate.googleapis.com https://config.ext-ads.com https://events.ext-ads.com http://127.0.0.1:8765 http://localhost:8765; img-src 'self' data: https://banners.ext-ads.com https://img2.ext-ads.com;"
   }
 }

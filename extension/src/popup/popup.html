@@ -80,6 +80,31 @@
           </p>
         </section>
 
+        <section id="batch-section" class="card batch-section">
+          <div class="history-header">
+            <span class="card-title" data-i18n="batchTitle">Пакетная обработка</span>
+          </div>
+          <p class="hint" data-i18n="batchHint">
+            Вставьте ссылки на видео по одной на строку (YouTube, Rutube, Vimeo)
+          </p>
+          <textarea
+            id="batch-input"
+            class="batch-input"
+            rows="3"
+            placeholder="https://youtube.com/watch?v=..."
+          ></textarea>
+          <div class="footer-actions batch-actions">
+            <button type="button" id="btn-batch" class="btn btn-primary btn-sm" data-i18n="batchRun">
+              Обработать
+            </button>
+            <button type="button" id="btn-batch-md" class="btn btn-ghost btn-sm" disabled>.md</button>
+            <button type="button" id="btn-batch-txt" class="btn btn-ghost btn-sm" disabled>.txt</button>
+            <button type="button" id="btn-batch-json" class="btn btn-ghost btn-sm" disabled>.json</button>
+          </div>
+          <p id="batch-status" class="hint"></p>
+          <ul id="batch-list" class="batch-list"></ul>
+        </section>
+
         <section class="card">
           <p class="card-title" data-i18n="source">Источник</p>
           <div class="segmented mode-row">

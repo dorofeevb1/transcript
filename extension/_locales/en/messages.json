@@ -513,6 +513,42 @@
   "sttGenericTitle": {
     "message": "Audio transcription"
   },
+  "batchTitle": {
+    "message": "Batch processing"
+  },
+  "batchHint": {
+    "message": "Paste video links, one per line (YouTube, Rutube, VK, Vimeo)"
+  },
+  "batchRun": {
+    "message": "Process"
+  },
+  "batchDone": {
+    "message": "Done"
+  },
+  "batchEmpty": {
+    "message": "Paste at least one link"
+  },
+  "optionsButtonPosition": {
+    "message": "On-page «Transcript» button position"
+  },
+  "optPosNearPlayer": {
+    "message": "Near the player"
+  },
+  "optPosTopLeft": {
+    "message": "Top left"
+  },
+  "optPosTopRight": {
+    "message": "Top right"
+  },
+  "optPosBottomLeft": {
+    "message": "Bottom left"
+  },
+  "optPosBottomRight": {
+    "message": "Bottom right"
+  },
+  "optionsButtonPositionHint": {
+    "message": "Drag the button to move it — the position is saved across page reloads. Changing this option resets it."
+  },
   "themeToggle": {
     "message": "Toggle theme"
   },

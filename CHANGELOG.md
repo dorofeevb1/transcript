@@ -6,6 +6,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [1.8.4] - 2026-12-24
 
 ### Added
+- Vimeo support: transcript from Vimeo `text_tracks` VTT (popup, in-page button, batch).
+- Batch processing in popup: paste a list of links (YouTube, Rutube, VK, Vimeo) → fetch transcripts sequentially → export combined `.md` / `.txt` / `.json`.
+- In-page «Стенограмма» button is draggable; its position is saved in `chrome.storage.local` and restored after reload. Options now have «Положение кнопки «Стенограмма» на странице»: рядом с плеером (default) or top/bottom corners; changing it resets the dragged position.
 - In-page «Стенограмма» button next to the video player on YouTube, Rutube and VK (Shadow DOM panel): click fetches captions and shows the transcript with Copy / .txt / .srt, view mode switch «По минутам / По фразам», translation to 15 languages, search with highlighting, clickable timestamps (seek) and current-phrase highlight without opening the popup.
 - «Из аудио (Whisper)» now works on any http(s) tab in the popup (not only YouTube/Rutube/VK): on a non-video page the popup auto-selects STT and transcribes tab audio via the local whisper-server (no site parser needed).
 - Optional ExtAds banner in the popup (bundled `extads-sdk.js`, rendered into `#extension-ads-slot`); disabled by default, opt-in via Options ("Show ads"). The Firefox build neither ships nor loads the SDK.

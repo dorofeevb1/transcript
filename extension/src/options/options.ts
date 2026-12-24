@@ -43,6 +43,8 @@ async function loadFormValues(): Promise<void> {
   (document.getElementById('blockSizeSec') as HTMLSelectElement).value = String(opts.blockSizeSec);
   (document.getElementById('markSilentMinutes') as HTMLInputElement).checked = opts.markSilentMinutes;
   (document.getElementById('showAds') as HTMLInputElement).checked = opts.showAds === true;
+  (document.getElementById('inPageButtonPosition') as HTMLSelectElement).value =
+    opts.inPageButtonPosition ?? 'nearPlayer';
   const maxSel = document.getElementById('sttMaxRecordSec') as HTMLSelectElement;
   const maxVal = String(opts.sttMaxRecordSec ?? 300);
   if (Array.from(maxSel.options).some((o) => o.value === maxVal)) {
@@ -100,6 +102,10 @@ async function persistField(id: string): Promise<void> {
     case 'showAds':
       next.showAds = (document.getElementById('showAds') as HTMLInputElement).checked;
       break;
+    case 'inPageButtonPosition':
+      next.inPageButtonPosition = (document.getElementById('inPageButtonPosition') as HTMLSelectElement)
+        .value as ExtensionOptions['inPageButtonPosition'];
+      break;
     default:
       return;
   }
@@ -117,6 +123,7 @@ function bindAutosave(): void {
     'blockSizeSec',
     'markSilentMinutes',
     'showAds',
+    'inPageButtonPosition',
   ];
   for (const id of ids) {
     const el = document.getElementById(id);

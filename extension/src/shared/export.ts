@@ -57,8 +57,11 @@ export function downloadFile(filename: string, content: string, mime: string): v
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 export function sourceLabel(result: Pick<TranscriptResult, 'source' | 'platform'>): string {

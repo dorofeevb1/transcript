@@ -1,5 +1,6 @@
 import type { Platform, PlatformId } from '../../domain/platform';
 import { rutubePlatform } from './rutube';
+import { vimeoPlatform } from './vimeo';
 import { vkPlatform } from './vk';
 import { youtubePlatform } from './youtube';
 
@@ -7,7 +8,7 @@ import { youtubePlatform } from './youtube';
  * Registered platform adapters. Ordering controls `findPlatformByUrl`
  * tie-breaks; currently each adapter claims a disjoint host set.
  */
-export const platforms: Platform[] = [youtubePlatform, rutubePlatform, vkPlatform];
+export const platforms: Platform[] = [youtubePlatform, rutubePlatform, vkPlatform, vimeoPlatform];
 
 const byId = new Map<PlatformId, Platform>(platforms.map((p) => [p.id, p]));
 

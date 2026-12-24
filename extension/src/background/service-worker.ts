@@ -29,6 +29,10 @@ import { idleJob, jobToProgress, loadJob, persistJob } from '../infra/chrome/job
 import type { StoredJob } from '../domain/types';
 import { parseVideoRef } from '../shared/url-parser';
 import { fetchRemoteText } from '../infra/captions/fetch-remote-text';
+import { fetchCaptionsViaInnertube } from '../infra/captions/innertube';
+import { fetchRutubeCaptions } from '../infra/captions/rutube';
+import { fetchVimeoCaptions } from '../infra/captions/vimeo';
+import { fetchVkCaptionsViaTab } from '../infra/captions/vk';
 import { getPageInfoFromTab as getPageInfoViaScript } from '../infra/chrome/tab-messaging';
 import { upsertHistoryEntry } from '../infra/storage/history.repo';
 import { logger } from '../shared/logger';
@@ -311,10 +315,124 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   }
 });
 
+function waitForTabComplete(tabId: number, timeoutMs = 25000): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      chrome.tabs.onUpdated.removeListener(listener);
+      clearTimeout(timer);
+      resolve();
+    };
+    const listener = (id: number, info: { status?: string }): void => {
+      if (id === tabId && info.status === 'complete') finish();
+    };
+    chrome.tabs.onUpdated.addListener(listener);
+    const timer = setTimeout(finish, timeoutMs);
+  });
+}
+
+async function fetchUrlTranscript(url: string): Promise<TranscriptResult> {
+  const ref = parseVideoRef(url);
+  if (!ref) throw new Error('Неподдерживаемая ссылка');
+  const options = await getOptions();
+  let result: TranscriptResult;
+
+  if (ref.platform === 'youtube') {
+    const res = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(ref.videoId)}`, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+    });
+    if (!res.ok) throw new Error(`YouTube: HTTP ${res.status}`);
+    const html = await res.text();
+    const key = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) ?? [])[1];
+    if (!key) throw new Error('YouTube: не найден ключ API');
+    const caps = await fetchCaptionsViaInnertube(ref.videoId, key, options.captionLanguage);
+    const rawTitle = (html.match(/<title>([^<]+)<\/title>/) ?? [])[1] ?? '';
+    const title = rawTitle.replace(/\s*-\s*YouTube\s*$/i, '').trim() || undefined;
+    result = buildTranscriptResult({
+      platform: 'youtube',
+      videoId: ref.videoId,
+      title,
+      durationSec: caps.segments[caps.segments.length - 1]?.end ?? 0,
+      source: 'captions',
+      language: caps.language,
+      segments: caps.segments,
+      options,
+    });
+  } else if (ref.platform === 'rutube') {
+    const rt = await fetchRutubeCaptions(ref.videoId, options.captionLanguage, url);
+    result = buildTranscriptResult({
+      platform: 'rutube',
+      videoId: ref.videoId,
+      title: rt.title,
+      durationSec: rt.durationSec,
+      source: 'captions',
+      language: rt.language,
+      segments: rt.segments,
+      options,
+    });
+  } else if (ref.platform === 'vimeo') {
+    const vm = await fetchVimeoCaptions(ref.videoId, options.captionLanguage);
+    result = buildTranscriptResult({
+      platform: 'vimeo',
+      videoId: ref.videoId,
+      title: vm.title,
+      durationSec: vm.durationSec,
+      source: 'captions',
+      language: vm.language,
+      segments: vm.segments,
+      options,
+    });
+  } else if (ref.platform === 'vk') {
+    const tab = await chrome.tabs.create({ url, active: false });
+    let vk;
+    try {
+      if (!tab.id) throw new Error('VK: не удалось открыть вкладку');
+      await waitForTabComplete(tab.id);
+      await new Promise((r) => setTimeout(r, 1500));
+      vk = await fetchVkCaptionsViaTab(tab.id, ref.videoId, options.captionLanguage);
+    } finally {
+      if (tab.id) void chrome.tabs.remove(tab.id).catch(() => {});
+    }
+    result = buildTranscriptResult({
+      platform: 'vk',
+      videoId: ref.videoId,
+      title: vk.title,
+      durationSec: vk.durationSec,
+      source: 'captions',
+      language: vk.language,
+      segments: vk.segments,
+      options,
+    });
+  } else {
+    throw new Error('Пакетный режим поддерживает YouTube, Rutube, Vimeo и VK');
+  }
+
+  await cacheTranscript(result);
+  await upsertHistoryEntry(result);
+  return result;
+}
+
 chrome.runtime.onMessage.addListener((message: MessageType & { target?: string }, _sender, sendResponse) => {
   (async () => {
     try {
       await initI18n();
+
+      if (message.type === 'FETCH_URL_TRANSCRIPT') {
+        try {
+          const result = await fetchUrlTranscript(message.url);
+          sendResponse({ ok: true, result } satisfies BackgroundResponse);
+        } catch (e) {
+          const raw = e instanceof Error ? e.message : String(e);
+          sendResponse({ ok: false, error: localizeError(raw) } satisfies BackgroundResponse);
+        }
+        return;
+      }
 
       if (message.type === 'SW_PING' || message.type === 'GET_PROGRESS') {
         const job = await loadJob();
