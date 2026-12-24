@@ -16,15 +16,7 @@ import { getUiLocale, t } from './i18n';
 
 // ───────── Donation footer ─────────
 
-/**
- * Replace with your CloudTips URL. The existing one for this project is
- * https://pay.cloudtips.ru/p/0290bc9b (kept in README); paste it here once
- * to also surface a link in the popup footer. We keep the placeholder shape
- * so the URL is easy to swap and the footer hides itself until real.
- *
- * TODO(maintainer): paste real CloudTips URL.
- */
-export const DONATION_URL_RU = 'https://pay.cloudtips.ru/p/REPLACE_ME';
+export const DONATION_URL_RU = 'https://pay.cloudtips.ru/p/0290bc9b';
 
 /**
  * Replace with your Ko-fi URL (https://ko-fi.com/...) for non-RU users.

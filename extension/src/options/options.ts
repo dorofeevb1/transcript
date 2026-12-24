@@ -1,7 +1,6 @@
 import { applyI18n, initI18n } from '../shared/i18n';
 import { getOptions, setOptions } from '../infra/chrome/storage';
 import type { ExtensionOptions } from '../domain/types';
-import { mountAnalyticsCard, mountWaitlistCard } from '../shared/monetization-ui';
 
 type ThemeChoice = 'auto' | 'light' | 'dark';
 const THEME_KEY = 'uiTheme';
@@ -127,11 +126,6 @@ async function boot(): Promise<void> {
   applyI18n();
   await loadFormValues();
   bindAutosave();
-  const host = document.getElementById('monetization-host');
-  if (host) {
-    await mountWaitlistCard(host);
-    await mountAnalyticsCard(host);
-  }
 }
 
 void boot();

@@ -1,6 +1,6 @@
 # Privacy Policy — youtube-transcript-extension
 
-_Last updated: 2026-05-27._
+_Last updated: 2026-12-24._
 
 This document is the formal, publishable privacy policy for the
 youtube-transcript-extension browser extension. The extension is open
@@ -9,16 +9,36 @@ this repository.
 
 ## TL;DR
 
-- No developer-owned servers. No analytics. No advertising.
+- No developer-owned servers. No advertising.
+- No telemetry is collected by official builds.
 - All data stays on your device unless you explicitly click an action that
   contacts a third-party site (YouTube, Rutube, VK, Google Translate, or
   your own local Whisper server).
 - No personally identifying information is collected.
 
-## Data we collect
+## What is in the extension for monetization
 
-**None.** The extension does not transmit any data to the developer. There
-is no telemetry endpoint, no error-reporting beacon, no analytics pixel.
+The extension is free. A small **donation footer** may be shown in the popup
+with a link to the author's CloudTips page (RU) or Ko-fi (other locales).
+
+- The footer can be dismissed, and the dismissal is stored locally
+  (`chrome.storage.local`, key `donation.dismissed`).
+- The extension sends no data to the donation service itself. Clicking the
+  link opens the payment page in a new tab; that site follows its own
+  privacy policy.
+- The extension contains no ad SDKs, no ad slots and no ad identifiers.
+
+## Analytics
+
+Official builds collect **nothing**. The source tree contains an optional,
+self-hosted Plausible counter (`extension/src/infra/analytics/plausible.ts`)
+that only becomes active if the publisher builds the extension with the
+`VITE_PLAUSIBLE_HOST` environment variable set. The official Chrome Web Store
+and Firefox builds do not set it. When enabled by a self-hosting publisher,
+it sends at most three event names (`install`, `activate`, `convert`), the
+extension version and the browser UI locale — no URLs, no video IDs, no
+personal identifiers — and can be opted out of in the extension settings
+(`chrome.storage.sync`, key `analytics.plausible.optOut`).
 
 ## Data we store on your device
 
@@ -26,6 +46,7 @@ is no telemetry endpoint, no error-reporting beacon, no analytics pixel.
 |------------------------|-----------------------------------------------------------|-----------|
 | `chrome.storage.local` | Up to 50 recent transcript results, cached by video ID    | 7 days    |
 | `chrome.storage.local` | History list (video ID, title, timestamp)                 | until cleared |
+| `chrome.storage.local` | `donation.dismissed` flag                                 | until cleared |
 | `chrome.storage.sync`  | UI language, transcript display mode, Whisper server URL  | until cleared |
 
 You can clear all of this by removing the extension. There is no remote
@@ -52,6 +73,10 @@ FastAPI server, the extension uses `chrome.tabCapture` to record the
 current tab's audio, then POSTs the audio to `http://127.0.0.1:8765/`.
 This stays on your machine — `127.0.0.1` is the loopback address. The
 extension never contacts a cloud STT service.
+
+### Donation page (CloudTips / Ko-fi)
+Only if you click the donation link, your browser opens the external payment
+page. No extension data is attached to that visit.
 
 ## Why we ask for `tabCapture`
 

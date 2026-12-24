@@ -3,6 +3,16 @@
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Donation footer in the popup now links to the real CloudTips page (RU locale); Ko-fi stays hidden until configured.
+- Removed the developer-oriented "Pro waitlist" and analytics-endpoint cards from the Options page.
+- README: license section now points to the MIT LICENSE file.
+
+### Docs
+- Privacy policy updated: donation footer, no advertising, official builds collect no telemetry, optional self-hosted Plausible counter documented.
+
 ## [1.8.2] — 2026-05-27
 
 ### Changed
